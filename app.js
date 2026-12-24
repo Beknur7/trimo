@@ -665,10 +665,23 @@ function stopSubs() {
   S.subJob = null;
 }
 
-function subFail(msg) {
+function subFail(msg, detail) {
   stopSubs();
   fillSubPanel();
   fail($('sb-err'), msg);
+  if (!detail) return;
+  // Техникалық себебі: скриншот жіберсе, не болғаны бірден көрінеді.
+  const d = document.createElement('small');
+  d.className = 'err-d';
+  d.textContent = detail;
+  $('sb-err').append(d);
+}
+
+function subWhy(m) {
+  const msg = m.stage === 'lib-fetch' || m.stage === 'model'
+    ? 'Тану жүктелмеді. Интернетті тексеріп, қайта көр.'
+    : 'Бұл құрылғыда тану іске қосылмады.';
+  return [msg, [m.stage, m.threads + ' ядро', String(m.message || '').slice(0, 160)].filter(Boolean).join(' · ')];
 }
 
 function runSubs(oneThread = false) {
@@ -703,7 +716,7 @@ function runSubs(oneThread = false) {
         runSubs(true);
         return;
       }
-      subFail('Тану іске қосылмады. Интернетті тексеріп, қайта көр.');
+      subFail(...subWhy(m));
     } else if (m.type === 'done') {
       const words = chunks.flatMap((c, i) => alignWords(texts[i], c));
       const lines = makeLines(words).map((l) => ({ ...l, id: S.nextId++ }));
@@ -721,7 +734,7 @@ function runSubs(oneThread = false) {
   subWorker.onerror = (e) => {
     if (S.subJob !== job) return;
     console.error(e.message || e);
-    subFail('Тану іске қосылмады. Интернетті тексеріп, қайта көр.');
+    subFail('Бұл құрылғыда тану іске қосылмады.', 'worker · ' + String(e.message || 'жүктелмеді').slice(0, 160));
   };
   subWorker.postMessage({ type: 'run', pcm: S.pcm, sr: SR, chunks: chunks.map((c) => ({ start: c.start, end: c.end })) });
 }

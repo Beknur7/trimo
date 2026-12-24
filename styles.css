@@ -74,6 +74,7 @@ button, .btn { font: inherit; color: inherit; cursor: pointer; }
 .sr:focus-visible + * , .sr:focus-visible ~ .btn { outline: 2.5px solid var(--accent); }
 
 .err { color: var(--accent); font-size: 15px; margin: 14px 0 0; }
+.err-d { display: block; margin-top: 6px; font-size: 12px; line-height: 1.35; color: var(--ink2); overflow-wrap: anywhere; }
 .hint { color: var(--ink2); font-size: 13.5px; margin: 10px 0 0; }
 .lead { color: var(--ink2); font-size: 17px; margin: 0 0 28px; max-width: 34ch; }
 

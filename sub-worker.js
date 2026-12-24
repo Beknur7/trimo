@@ -1,26 +1,77 @@
 // Сөзді тану бөлек ағында жүреді, сондықтан редактор қатып қалмайды.
 // Модель осы сайттың өзінен жүктеледі, дыбыс еш жерге жіберілмейді.
-// Тану кітапханасы ресми CDN-нен алынады (нұсқасы бекітілген). Модель мен дыбыс бәрібір осы құрылғыда қалады.
-import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
+
+// Тану кітапханасы ресми CDN-нен алынады: нұсқасы бекітілген, мазмұны бақылау сомасымен тексеріледі.
+// Safari оны тікелей import етуге рұқсат бермейді (COEP), сондықтан мәтінін жүктеп, өзіміз қосамыз.
+const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
+const LIB_SHA256 = '8b5a3171f8876bab2b1820a7d65eb87628e3d30bb5ea85b9dd398e76eb34decb';
+const LIB_CACHE = 'transformers-cache';
 
 const MODEL = 'whisper-base-kk';
 const MODEL_BYTES = 80e6; // жүктеу жолағы үшін шамамен көлемі
 
-env.allowRemoteModels = false;
-env.allowLocalModels = true;
-env.localModelPath = 'models/';
-env.backends.onnx.wasm.wasmPaths = {
-  mjs: new URL('./vendor/ort/ort-wasm-simd-threaded.mjs', import.meta.url).href,
-  wasm: new URL('./vendor/ort/ort-wasm-simd-threaded.wasm', import.meta.url).href,
-};
+const here = (path) => new URL(path, self.location.href).href;
 const forceOne = new URL(self.location.href).searchParams.get('t') === '1';
 const THREADS = self.crossOriginIsolated && !forceOne ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)) : 1;
-env.backends.onnx.wasm.numThreads = THREADS;
+
+// Қай кезеңде тоқтағанын білу үшін: қате шықса, осы сөз экранға жазылады.
+let stage = 'start';
+
+async function sha256(buf) {
+  const hash = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function libSource() {
+  let cache = null;
+  try { cache = await caches.open(LIB_CACHE); } catch { /* жеке режимде сақтау жабық болуы мүмкін */ }
+  const hit = cache && await cache.match(LIB).catch(() => null);
+  if (hit) {
+    const buf = await hit.arrayBuffer();
+    if (await sha256(buf) === LIB_SHA256) return buf;
+    await cache.delete(LIB).catch(() => {});
+  }
+  const res = await fetch(LIB, { mode: 'cors', credentials: 'omit' });
+  if (!res.ok) throw new Error('lib http ' + res.status);
+  const buf = await res.arrayBuffer();
+  if (await sha256(buf) !== LIB_SHA256) throw new Error('lib checksum');
+  if (cache) cache.put(LIB, new Response(buf, { headers: { 'Content-Type': 'text/javascript' } })).catch(() => {});
+  return buf;
+}
+
+let libP = null;
+function lib() {
+  libP = libP || (async () => {
+    stage = 'lib-fetch';
+    const buf = await libSource();
+    stage = 'lib-import';
+    const url = URL.createObjectURL(new Blob([buf], { type: 'text/javascript' }));
+    try {
+      const mod = await import(url);
+      const { env } = mod;
+      env.allowRemoteModels = false;
+      env.allowLocalModels = true;
+      env.localModelPath = 'models/'; // салыстырмалы жол болуы шарт, әйтпесе кітапхана оны сыртқы сайт деп ойлайды
+      env.backends.onnx.wasm.wasmPaths = {
+        mjs: here('vendor/ort/ort-wasm-simd-threaded.mjs'),
+        wasm: here('vendor/ort/ort-wasm-simd-threaded.wasm'),
+      };
+      env.backends.onnx.wasm.numThreads = THREADS;
+      return mod;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  })();
+  libP.catch(() => { libP = null; });
+  return libP;
+}
 
 let asr = null;
 
 async function load() {
   if (asr) return asr;
+  const { pipeline } = await lib();
+  stage = 'model';
   const seen = new Map();
   asr = await pipeline('automatic-speech-recognition', MODEL, {
     dtype: 'q8',
@@ -42,6 +93,7 @@ self.onmessage = async (e) => {
   try {
     const model = await load();
     postMessage({ type: 'ready' });
+    stage = 'run';
     for (let i = 0; i < m.chunks.length; i++) {
       const c = m.chunks[i];
       const a = Math.max(0, Math.floor(c.start * m.sr));
@@ -56,6 +108,6 @@ self.onmessage = async (e) => {
     postMessage({ type: 'done' });
   } catch (err) {
     asr = null;
-    postMessage({ type: 'error', message: String(err?.message || err), threads: THREADS });
+    postMessage({ type: 'error', message: String(err?.message || err), stage, threads: THREADS });
   }
 };
