@@ -1,5 +1,7 @@
 /* Trimo, «Қара студия» түрі: фон қара, түс тек видеоның өзінде, бір ғана екпін түсі бар. */
-@font-face { font-family: "Onest"; src: url("fonts/Onest-VF.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Onest"; src: url("fonts/t/onest.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/Inter-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Playfair Display"; src: url("fonts/t/playfair.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 
 :root {
   --bg: #0B0B0C;
@@ -22,7 +24,9 @@
   --sub: #3A2A22;
   --sub-ink: #FFC9B8;
   --r: 12px;
-  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Onest", "Helvetica Neue", Arial, sans-serif;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Ірі жазулар классик серифпен: басты беттегі «Жаңа видео», сақтау бетінің тақырыбы. */
+  --display: "Playfair Display", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --brand: "Onest", var(--sans);
   color-scheme: dark;
 }
@@ -83,30 +87,80 @@ button, .btn { font: inherit; color: inherit; cursor: pointer; }
 .new:active { background: var(--raise); transform: scale(.99); }
 .new i { width: 62px; height: 62px; margin-bottom: 10px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; }
 .new i svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
-.new b { font-size: 17px; font-weight: 600; }
+.new b { font: 600 24px/1.2 var(--display); letter-spacing: .005em; }
 .new small { font-size: 13px; color: var(--ink2); }
 #home.drag .new { border-color: var(--accent); background: var(--raise); }
 .link { align-self: center; margin-top: 14px; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink3); font-size: 14px; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 5px; }
 .foot { margin: auto 0 0; padding-top: 16px; color: #6C6C72; font-size: 12px; text-align: center; }
 
-/* Ашылар кезде басты беттің ішіндегісі төменнен көтеріліп шығады. */
-.h-top .lang, .new, .link, .foot { transition: opacity .45s ease, transform .45s cubic-bezier(.2, .7, .2, 1); }
-.intro .lang, .intro .new, .intro .link, .intro .foot { opacity: 0; transform: translateY(14px); transition: none; }
-.intro .brand { visibility: hidden; }
-.new { transition-delay: .05s; }
-.foot { transition-delay: .12s; }
+#dbg { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 10px; color: var(--ink3); font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
-#splash { position: fixed; inset: 0; z-index: 50; animation: sp-gone .01s 8s forwards; }
-/* Скрипт жүктелмей қалса да, қара экран мәңгі тұрмайды: 8 секундтан кейін бет өзі ашылады. */
-@keyframes sp-gone { to { visibility: hidden; } }
-@keyframes sp-show { to { opacity: 1; transform: none; visibility: visible; } }
-.intro .lang, .intro .new, .intro .link, .intro .foot, .intro .brand { animation: sp-show .01s 8s forwards; }
+/* Ашылу анимациясы. Толығымен осы жерде жүреді, скриптті күтпейді: бет көрінген сәтте басталады.
+   Логотип алдымен ортада үлкен тұрады: белгісі сызылып шығады, тақтасы көрінеді, жанынан аты ашылады.
+   Сосын жоғарғы бұрыштағы өз орнына барады, ал басты беттің ішіндегісі төменнен көтеріліп шығады.
+   .sp-frame мен .sp-top басты беттің тақырыбын қайталайды, сондықтан соңғы орны дәл келеді. */
+#splash { position: fixed; inset: 0; z-index: 50; animation: sp-off .01s 2.05s forwards; }
 .no-splash #splash { display: none; }
-.sp-bg { position: absolute; inset: 0; background: var(--bg); }
-.sp-lock { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
-#sp-stem, #sp-bar { stroke-dasharray: 1; stroke-dashoffset: 1; }
-#sp-tile, #sp-notch, #sp-word { opacity: 0; }
-#sp-tile { transform-origin: 48px 48px; }
+.sp-bg { position: absolute; inset: 0; background: var(--bg); animation: sp-bg 2s both; }
+.sp-frame { position: relative; box-sizing: border-box; max-width: 520px; height: 100%; margin: 0 auto; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.sp-top { display: flex; align-items: center; height: 46px; margin: 12px 20px 0; }
+.sp-slide { flex: 1; min-width: 0; --y: calc(45vh - env(safe-area-inset-top) - 18px); animation: sp-slide 2s both; }
+.sp-lock { width: max-content; gap: 0; transform-origin: 0 0; --k: 2.8; animation: sp-lock 2s both; will-change: transform; }
+.sp-word { display: block; overflow: hidden; height: 34px; line-height: 34px; animation: sp-word 2s both; }
+.sp-word span { display: block; padding-left: 10px; }
+.sp-stem, .sp-bar { stroke-dasharray: 1; }
+.sp-stem { animation: sp-stem 2s both; }
+.sp-bar { animation: sp-bar 2s both; }
+.sp-tile { animation: sp-tile 2s both; }
+@media (max-width: 350px) { .sp-lock { --k: 2.2; } }
+
+@keyframes sp-off { to { visibility: hidden; } }
+@keyframes sp-bg { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sp-slide {
+  0%, 76% { transform: translate(50%, var(--y)); animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  100% { transform: translate(0%, 0px); }
+}
+@keyframes sp-lock {
+  0%, 76% { transform: scale(var(--k)) translate(-50%, -50%); animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  100% { transform: scale(1) translate(0%, 0%); }
+}
+@keyframes sp-word {
+  0%, 48% { max-width: 0; opacity: 0; animation-timing-function: cubic-bezier(.3, .6, .3, 1); }
+  72%, 100% { max-width: 120px; opacity: 1; }
+}
+@keyframes sp-stem {
+  0%, 5% { stroke-dashoffset: 1; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  27%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes sp-bar {
+  0%, 24% { stroke-dashoffset: 1; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+  40%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes sp-tile { 0%, 38% { opacity: 0; } 52%, 100% { opacity: 1; } }
+@keyframes sp-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes sp-brand { from { visibility: hidden; } to { visibility: visible; } }
+
+/* Басты беттің ішіндегісі логотип орнына жақындағанда шығады. Біткен соң скрипт .no-splash қояды,
+   әйтпесе редактордан қайтқан сайын бұл қозғалыс қайта ойнар еді. */
+html:not(.no-splash) #home .brand { animation: sp-brand .01s 1.98s both; }
+html:not(.no-splash) #home .lang { animation: sp-rise .42s cubic-bezier(.2, .7, .2, 1) 1.45s both; }
+html:not(.no-splash) #home .new { animation: sp-rise .42s cubic-bezier(.2, .7, .2, 1) 1.5s both; }
+html:not(.no-splash) #home .link, html:not(.no-splash) #home .foot { animation: sp-rise .42s cubic-bezier(.2, .7, .2, 1) 1.55s both; }
+/* Бет артқы қойындыда ашылса, көрінгенше бәрі күтіп тұрады. */
+html.wait #splash, html.wait #splash *, html.wait #home * { animation-play-state: paused !important; }
+
+/* Телефонда «қозғалысты азайту» қосулы болса: ештеңе ұшпайды, логотип ортада көрініп, жай сөнеді. */
+@keyframes sp-calm { 0% { opacity: 0; } 30%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sp-show { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #splash { animation-delay: 1.65s; }
+  .sp-bg { animation: sp-bg 1.6s both; }
+  .sp-slide { animation: none; transform: translate(50%, var(--y)); }
+  .sp-lock { animation: sp-calm 1.6s both; transform: scale(var(--k)) translate(-50%, -50%); }
+  .sp-word, .sp-stem, .sp-bar, .sp-tile { animation: none; }
+  html:not(.no-splash) #home .brand { animation-delay: 1.2s; }
+  html:not(.no-splash) #home .lang, html:not(.no-splash) #home .new, html:not(.no-splash) #home .link, html:not(.no-splash) #home .foot { animation: sp-show .3s 1.2s both; }
+}
 
 dialog { width: 100%; max-width: min(92vw, 440px); border: 1px solid var(--line2); border-radius: 22px; padding: 22px 20px 18px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: rgba(0, 0, 0, .6); }
@@ -119,7 +173,7 @@ dialog .hint { margin: 0 0 18px; }
 
 /* Күту */
 .busy-box { margin: auto 28px; }
-.busy-t { font-size: 20px; font-weight: 600; line-height: 1.2; margin: 0 0 20px; }
+.busy-t { font: 500 24px/1.25 var(--display); margin: 0 0 20px; }
 .bar { height: 4px; border-radius: 2px; background: var(--line2); overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width .2s linear; }
 .busy-n { color: var(--ink2); font-size: 14px; margin: 10px 0 0; font-variant-numeric: tabular-nums; }
@@ -127,14 +181,19 @@ dialog .hint { margin: 0 0 18px; }
 /* Редактор: видео үлкен, астында уақыт жолағы, таймлайн, құралдар. Бұлардың биіктігі өзгермейді,
    сондықтан құрал ашылғанда видео кішіреймейді. */
 #editor { position: relative; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 12px 3px 2px; flex: none; }
+.top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 1px 12px 3px 2px; flex: none; }
+.top-l { display: flex; align-items: center; }
+.top > :last-child { justify-self: end; }
+.ic-h { width: 40px; color: var(--ink3); }
+.ic-h svg { width: 21px; height: 21px; }
+.ic[disabled] { opacity: .28; pointer-events: none; }
 .ic { width: 44px; height: 44px; border: 0; background: transparent; border-radius: 12px; display: grid; place-items: center; flex: none; }
 .ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .chip { padding: 5px 9px; border: 1px solid var(--line2); border-radius: 8px; color: var(--ink3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chip:empty { visibility: hidden; }
 .btn-save { flex: none; height: 34px; padding: 0 15px; border: 0; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; }
 .btn-save:active { opacity: .85; }
-.top-name { flex: 1; min-width: 0; text-align: center; color: var(--ink3); font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-name { min-width: 0; text-align: center; color: var(--ink3); font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top-pad { width: 44px; }
 
 .stage { position: relative; flex: 1; min-height: 120px; background: var(--stage); overflow: hidden; }
@@ -171,6 +230,19 @@ dialog .hint { margin: 0 0 18px; }
 .tl-sel .h-l::after { right: 9px; }
 .tl-sel .h-r { right: -19px; }
 .tl-sel .h-r::after { left: 9px; }
+
+/* Таңдалған бөлік: ақ жақтау, екі шетінде тұтқа. Тұтқадан тартса, бөлік қысқарады не ұзарады.
+   Жақтаудың өзі саусақты ұстамайды, сондықтан үстінен таймлайнды жылжытуға болады. */
+.tl-clip { position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid #fff; border-radius: 4px; pointer-events: none; }
+.tl-clip .g { position: absolute; top: -2px; bottom: -2px; width: 30px; pointer-events: auto; touch-action: none; cursor: ew-resize; }
+.tl-clip .g::before { content: ""; position: absolute; top: 0; bottom: 0; width: 14px; background: #fff; }
+.tl-clip .g::after { content: ""; position: absolute; top: 50%; width: 2px; height: 16px; margin-top: -8px; border-radius: 1px; background: #1b1b1e; }
+.tl-clip .g-l { right: 100%; margin-right: -2px; }
+.tl-clip .g-l::before { right: 0; border-radius: 7px 0 0 7px; }
+.tl-clip .g-l::after { right: 6px; }
+.tl-clip .g-r { left: 100%; margin-left: -2px; }
+.tl-clip .g-r::before { left: 0; border-radius: 0 7px 7px 0; }
+.tl-clip .g-r::after { left: 6px; }
 
 .tray { flex: none; height: 84px; border-top: 1px solid var(--line); }
 .dock, .tool { height: 100%; display: flex; align-items: stretch; }
@@ -238,7 +310,7 @@ textarea:focus-visible { outline-offset: 0; }
 
 /* Сақтау */
 .ex-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px 24px; }
-.ex-big { font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; margin: 6px 0 20px; text-wrap: balance; }
+.ex-big { font: 500 27px/1.22 var(--display); font-variant-numeric: lining-nums; margin: 6px 0 20px; text-wrap: balance; }
 .lbl { color: var(--ink2); font-size: 13px; margin: 0 0 8px; }
 .seg { display: flex; gap: 8px; margin-bottom: 24px; }
 .seg button { flex: 1; min-height: 46px; border: 1px solid var(--line2); background: transparent; border-radius: 10px; font-weight: 500; font-size: 14px; }

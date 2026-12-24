@@ -10,6 +10,7 @@ import { t, getLang, setLang, onLang } from './i18n.js';
 import { FONTS, COLORS, STYLES, TEMPLATES, LOOK_RESET, SIZE_MIN, SIZE_MAX, family, loadFont, loadAllFonts, drawTexts } from './text.js';
 
 const $ = (id) => document.getElementById(id);
+const APP_V = '12';
 const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
 // Таймлайнның қабаттары (жоғарыдан төмен): уақыт белгілері, мәтін жолағы, субтитр жолағы, кадрлар, дауыс толқыны.
 const TL = { ruler: 16, lane: 22, thumb: 44, wave: 22 };
@@ -26,7 +27,7 @@ const S = {
   cuts: [], pauses: [], retakes: [], useRetakes: true, strength: 0.5,
   outSize: null, abort: null, resultUrl: null,
   texts: [], sel: null, nextId: 1,
-  manual: [], marks: [], piece: null, // қолмен өшірілген бөліктер, бөлу белгілері, таңдалған бөлік
+  layer: [], marks: [], piece: null, // қолмен жасалған өзгерістер қабаты, бөлу белгілері, таңдалған бөлік
   tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'text', 'sub'
   sheet: null, // астыдан шыққан парақ: null, 'style', 'write'
   pcm: null, subBusy: false, subJob: null, subSel: null,
@@ -198,7 +199,7 @@ async function readEnvelope(audioTrack, duration, onProgress) {
 
 function startEditor() {
   $('res').textContent = Math.min(S.width, S.height) ? Math.min(S.width, S.height) + 'p' : '';
-  S.manual = [];
+  S.layer = [];
   S.marks = [];
   S.piece = null;
   for (const el of [v, vb]) { el.src = S.url; el.load(); }
@@ -229,6 +230,7 @@ function startEditor() {
   refreshUi();
   setPlaying(false);
   buildThumbs();
+  histReset();
 }
 
 function recut() {
@@ -236,12 +238,46 @@ function recut() {
   rebuild();
 }
 
+// Қолмен жасалған өзгерістер қабаты: әр кесіндінің cut мәні true болса сол жер кесіледі,
+// false болса автоматты кесінді (пауза, қайталау) сол жерде күшін жояды. Кесінділер қабаттаспайды.
+// cut = null берілсе, сол аралық тазаланып, автоматты күйіне қайтады.
+function paint(a, b, cut) {
+  if (b - a < 1e-4) return;
+  const out = [];
+  for (const k of S.layer) {
+    if (k.end <= a || k.start >= b) { out.push(k); continue; }
+    if (k.start < a) out.push({ start: k.start, end: a, cut: k.cut });
+    if (k.end > b) out.push({ start: b, end: k.end, cut: k.cut });
+  }
+  if (cut !== null) out.push({ start: a, end: b, cut });
+  out.sort((x, y) => x.start - y.start);
+  S.layer = [];
+  for (const k of out) {
+    const p = S.layer[S.layer.length - 1];
+    if (p && p.cut === k.cut && k.start - p.end < 1e-4) p.end = k.end;
+    else S.layer.push({ ...k });
+  }
+}
+
 // Пауза мен қайталауды бір тізімге жинайды. Қосулы қайталаудың ішіне түскен пауза бөлек көрсетілмейді.
+// Қолмен өзгертілген жерде автоматты кесінді тесіледі, оның орнына қабаттағы шешім жүреді.
 function rebuild() {
   const rt = S.useRetakes ? S.retakes : [];
-  const live = [...rt, ...S.manual].filter((r) => r.on);
+  const live = rt.filter((r) => r.on);
   const ps = S.pauses.filter((p) => !live.some((r) => p.start < r.end && p.end > r.start));
-  S.cuts = [...ps, ...rt, ...S.manual].sort((a, b) => a.start - b.start);
+  const cuts = [];
+  for (const c of [...ps, ...rt]) {
+    let parts = [[c.start, c.end]];
+    for (const k of S.layer) {
+      parts = parts.flatMap(([a, b]) => (k.end <= a || k.start >= b
+        ? [[a, b]]
+        : [[a, Math.min(b, k.start)], [Math.max(a, k.end), b]].filter(([x, y]) => y - x > 0.02)));
+    }
+    if (parts.length === 1 && parts[0][0] === c.start && parts[0][1] === c.end) cuts.push(c);
+    else for (const [a, b] of parts) cuts.push({ start: a, end: b, kind: c.kind, on: c.on, src: c });
+  }
+  for (const k of S.layer) if (k.cut) cuts.push({ start: k.start, end: k.end, kind: 'manual', on: true });
+  S.cuts = cuts.sort((a, b) => a.start - b.start);
   refreshStats();
   // Кесінділер өзгерсе, таңдалған бөліктің шеті де өзгеруі мүмкін.
   if (S.piece) {
@@ -249,6 +285,13 @@ function rebuild() {
     if (!S.piece && S.tab === 'clip') S.tab = null;
     refreshUi();
   }
+}
+
+// Кесіндіні қайтару не қайта кесу. Қолмен кесілген жер қайтарылғанда автоматты күйіне оралады.
+function toggleCut(c) {
+  if (c.kind === 'manual') paint(c.start, c.end, null);
+  else { const p = c.src || c; p.on = !p.on; }
+  rebuild();
 }
 
 function refreshStats() {
@@ -424,7 +467,7 @@ function tick() {
 // ---------- Таймлайн ----------
 
 const C = {};
-const UI_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const UI_FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 let hatch = null;
 let hatch2 = null;
 let padW = 0;
@@ -634,17 +677,6 @@ function draw() {
     if (x > x0 && x < x1) ctx.fillRect(x - 1, Y_CLIP, 2, clipH);
   }
   ctx.restore();
-  // Таңдалған бөліктің ақ жақтауы.
-  if (S.piece && S.tab === 'clip') {
-    const a = Math.max(-6, t2x(S.piece.start));
-    const b = Math.min(w + 6, t2x(S.piece.end));
-    if (b - a > 4) {
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
-      rr(a + 1, Y_CLIP + 1, b - a - 2, clipH - 2, 6);
-      ctx.stroke();
-    }
-  }
 }
 
 // ---------- Бөлу: видеоны сызық тұрған жерден бөледі, бөлікті таңдап өшіруге болады ----------
@@ -685,7 +717,7 @@ function splitHere() {
 function deletePiece() {
   const p = S.piece;
   if (!p) return;
-  S.manual.push({ start: p.start, end: p.end, kind: 'manual', on: true });
+  paint(p.start, p.end, true);
   S.marks = S.marks.filter((m) => m <= p.start || m >= p.end);
   S.piece = null;
   S.tab = null;
@@ -693,40 +725,123 @@ function deletePiece() {
   refreshUi();
 }
 
+// Бөліктің шеті кесілген жермен шектессе, сол кесіндінің арғы шетін береді: бөлікті соған дейін ұзартуға болады.
+function cutEdge(x, dir) {
+  const on = activeCuts();
+  for (let i = 0; i < 60; i++) {
+    const c = on.find((k) => (dir < 0
+      ? Math.abs(k.end - x) < 0.004 && k.start < x - 0.004
+      : Math.abs(k.start - x) < 0.004 && k.end > x + 0.004));
+    if (!c) break;
+    x = dir < 0 ? c.start : c.end;
+  }
+  return x;
+}
+
+// Таңдалған бөліктің жақтауы: екі шетіндегі тұтқадан тартса, бөлік қысқарады не ұзарады.
+const clipEl = $('tl-clip');
+clipEl.style.top = Y_CLIP + 'px';
+clipEl.style.height = (TL.thumb + TL.wave) + 'px';
+let clipDrag = null;
+let clipEndAt = 0;
+
+function placeClip() {
+  const p = S.tab === 'clip' ? S.piece : null;
+  clipEl.hidden = !p;
+  if (!p) return;
+  clipEl.style.left = (padW + p.start * PPS) + 'px';
+  clipEl.style.width = Math.max(4, (p.end - p.start) * PPS) + 'px';
+}
+
+clipEl.addEventListener('pointerdown', (e) => {
+  const side = e.target.dataset.h;
+  const p = S.piece;
+  if (!side || !p) return;
+  e.preventDefault();
+  v.pause();
+  tlHeld = true;
+  lastProg = -1;
+  const MIN = 0.2;
+  clipDrag = {
+    side, x: e.clientX, a: p.start, b: p.end, layer: JSON.stringify(S.layer),
+    lo: side === 'l' ? cutEdge(p.start, -1) : p.start + MIN,
+    hi: side === 'l' ? p.end - MIN : cutEdge(p.end, 1),
+  };
+  try { e.target.setPointerCapture(e.pointerId); } catch { /* міндетті емес */ }
+});
+clipEl.addEventListener('pointermove', (e) => {
+  const d = clipDrag;
+  if (!d) return;
+  const dt = (e.clientX - d.x) / PPS;
+  S.layer = JSON.parse(d.layer);
+  let a = d.a, b = d.b;
+  if (d.side === 'l') {
+    a = clamp(d.a + dt, d.lo, d.hi);
+    if (a > d.a + 0.01) paint(d.a, a, true);        // қысқарту: артық жер кесіледі
+    else if (a < d.a - 0.01) paint(a, d.a, false);  // ұзарту: кесілген жер қайтарылады
+    else a = d.a;
+  } else {
+    b = clamp(d.b + dt, d.lo, d.hi);
+    if (b < d.b - 0.01) paint(b, d.b, true);
+    else if (b > d.b + 0.01) paint(d.b, b, false);
+    else b = d.b;
+  }
+  S.piece = { start: a, end: b };
+  rebuild();
+  S.piece = { start: a, end: b };
+  refreshUi();
+  // Тартып жатқан шеттің кадры көрініп тұрады.
+  scrub = d.side === 'l' ? a : Math.max(a, b - 0.04);
+  pushSeek();
+});
+const endClipDrag = () => {
+  const d = clipDrag;
+  if (!d) return;
+  clipDrag = null;
+  clipEndAt = performance.now();
+  tlHeld = false;
+  const p = S.piece;
+  if (p) {
+    // Көрші бөлікке тірелсе, екеуі қосылып кетпесін: арасына бөлу белгісі қойылады.
+    for (const x of [p.start, p.end]) {
+      if (x > 0.01 && x < S.duration - 0.01 && !bounds().some((q) => Math.abs(q - x) < 0.004)) S.marks.push(x);
+    }
+    S.marks = S.marks.filter((m) => !cutAt(m));
+    rebuild();
+  }
+};
+clipEl.addEventListener('pointerup', endClipDrag);
+clipEl.addEventListener('pointercancel', endClipDrag);
+
+// Таймлайнның кез келген жерін басса, сызық сол сәтке барады.
 function onTimelineClick(e) {
-  if (e.target.closest('#tl-sel')) return;
+  if (e.target.closest('#tl-sel, #tl-clip') || performance.now() - clipEndAt < 350) return;
   const r = tl.getBoundingClientRect();
   const y = e.clientY - r.top;
   const t = (e.clientX - r.left + tl.scrollLeft - padW) / PPS;
+  if (!(t > -0.3 && t < S.duration + 0.3)) return;
+  const at = clamp(t, 0, Math.max(0, S.duration - 0.02));
   const slack = 7 / PPS;
+  v.pause();
   if (y >= Y_LANE && y < Y_CLIP - 2) {
     const kind = y < Y_LANE + TL.lane ? 'text' : 'sub';
     const list = kind === 'sub' ? S.subs.lines : S.texts;
     const it = [...list].reverse().find((k) => t >= k.start - slack && t <= k.end + slack);
     if (it) {
-      v.pause();
-      if (scrub < it.start || scrub >= it.end) seek(it.start + 0.01);
+      seek(clamp(at, it.start + 0.01, Math.max(it.start + 0.01, it.end - 0.02)));
+      S.piece = null;
       if (kind === 'sub') { S.subSel = it.id; S.tab = 'sub'; }
       else { S.sel = it.id; S.tab = 'text'; }
       refreshUi();
       return;
     }
   }
+  seek(at);
   if (y >= Y_CLIP) {
-    const hits = S.cuts.filter((k) => t >= k.start - slack && t <= k.end + slack);
-    const c = hits.find((k) => k.kind === 'pause') || hits[0];
-    if (c) {
-      c.on = !c.on;
-      rebuild();
-      return;
-    }
-    // Кесілмеген жерді басса, сол бөлік таңдалады.
-    const p = pieceAt(t);
-    if (p) { v.pause(); showPiece(p); return; }
-  }
-  if (t > -0.3 && t < S.duration + 0.3) {
-    v.pause();
-    seek(t);
+    // Кесілмеген жерді басса, сол бөлік таңдалады. Кесілген жерде оң жақта «Қайтару» шығады.
+    const p = pieceAt(at);
+    if (p) showPiece(p);
+    else if (S.tab === 'clip') showPiece(null);
   }
 }
 
@@ -820,6 +935,7 @@ function refreshUi() {
   if (S.sheet === 'style') fillStyle();
   if (S.sheet === 'write') fillWrite();
   placeSel();
+  placeClip();
 }
 
 function openTool(tab) {
@@ -1138,6 +1254,7 @@ function runSubs(oneThread = false) {
       const lines = makeLines(words, tp ? tp.lines : undefined).map((l) => ({ ...l, id: S.nextId++ }));
       if (!lines.length) { subFail(t('sb.err.empty')); return; }
       S.subs.lines = lines;
+      commitSoon(50)();
       S.subSel = null;
       loadFont(S.subs.style.font).catch(() => {});
       refreshUi();
@@ -1539,6 +1656,79 @@ async function exportVideo(file, kept, size, signal, onProgress, texts = []) {
   }
 }
 
+// ---------- Артқа қайтару ----------
+// Әр әрекеттен кейін монтаждың күйі сақталады: кесінділер, бөлу белгілері, мәтіндер, субтитр.
+// Қай жерде не өзгергенін бөлек қадағаламаймыз: саусақ көтерілген сайын күйді алдыңғысымен салыстырамыз.
+
+const hist = { list: [], at: -1 };
+
+function takeSnap() {
+  const { lines, words, edited, timed, style } = S.subs;
+  return {
+    key: JSON.stringify({
+      layer: S.layer, marks: S.marks, pauses: S.pauses, retakes: S.retakes, useRetakes: S.useRetakes, strength: S.strength,
+      texts: S.texts, subs: { lines, words, edited, timed, style },
+    }),
+    sel: S.sel, subSel: S.subSel,
+  };
+}
+
+function histUi() {
+  $('undo').disabled = hist.at <= 0;
+  $('redo').disabled = hist.at >= hist.list.length - 1;
+}
+
+function histReset() {
+  hist.list = [takeSnap()];
+  hist.at = 0;
+  histUi();
+}
+
+function commit() {
+  if (hist.at < 0 || !$('editor').classList.contains('is-on') || clipDrag || selDrag) return;
+  const now = takeSnap();
+  if (hist.list[hist.at].key === now.key) { hist.list[hist.at] = now; return; }
+  hist.list.length = hist.at + 1;
+  hist.list.push(now);
+  if (hist.list.length > 80) hist.list.shift();
+  hist.at = hist.list.length - 1;
+  histUi();
+}
+
+function applySnap(snap) {
+  const d = JSON.parse(snap.key);
+  S.layer = d.layer;
+  S.marks = d.marks;
+  S.pauses = d.pauses;
+  S.retakes = d.retakes;
+  S.useRetakes = d.useRetakes;
+  S.strength = d.strength;
+  $('strength').value = Math.round(d.strength * 100);
+  $('retakes').checked = d.useRetakes;
+  S.texts = d.texts;
+  Object.assign(S.subs, d.subs);
+  S.sel = S.texts.some((x) => x.id === snap.sel) ? snap.sel : null;
+  S.subSel = S.subs.lines.some((x) => x.id === snap.subSel) ? snap.subSel : null;
+  S.piece = null;
+  S.sheet = null;
+  document.activeElement?.blur?.();
+  if (S.tab === 'clip') S.tab = null;
+  if (S.tab === 'sub' && !S.subs.lines.length && !S.subBusy) S.tab = 'text';
+  for (const x of S.texts) loadFont(x.font).catch(() => {});
+  rebuild();
+  refreshUi();
+}
+
+function stepHist(dir) {
+  commit(); // әлі сақталмаған өзгеріс болса, алдымен соны жазамыз
+  const to = hist.at + dir;
+  if (to < 0 || to >= hist.list.length) return;
+  v.pause();
+  hist.at = to;
+  applySnap(hist.list[to]);
+  histUi();
+}
+
 // ---------- Оқиғалар ----------
 
 $('file').addEventListener('change', (e) => openFile(e.target.files[0]));
@@ -1582,7 +1772,7 @@ tl.addEventListener('wheel', () => { lastProg = -1; }, { passive: true });
 // Тінтуірмен де сүйреп жылжытуға болады.
 let mouseDrag = null;
 tl.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'mouse' || e.target.closest('#tl-sel')) return;
+  if (e.pointerType !== 'mouse' || e.target.closest('#tl-sel, #tl-clip')) return;
   mouseDrag = { x: e.clientX, sl: tl.scrollLeft, moved: false };
 });
 window.addEventListener('pointermove', (e) => {
@@ -1600,10 +1790,18 @@ window.addEventListener('resize', () => { layoutTimeline(); liftSheet(); });
 window.visualViewport?.addEventListener('resize', liftSheet);
 window.visualViewport?.addEventListener('scroll', liftSheet);
 
+$('undo').addEventListener('click', () => stepHist(-1));
+$('redo').addEventListener('click', () => stepHist(1));
+// Саусақ көтерілгенде, мән таңдалғанда, жазу тоқтағанда күй тарихқа жазылады.
+let commitT = 0;
+const commitSoon = (ms) => () => { clearTimeout(commitT); commitT = setTimeout(commit, ms); };
+window.addEventListener('pointerup', commitSoon(0));
+window.addEventListener('change', commitSoon(0));
+window.addEventListener('input', commitSoon(700));
+
 $('cut-tog').addEventListener('click', () => {
   if (!pillCut) return;
-  pillCut.on = !pillCut.on;
-  rebuild();
+  toggleCut(pillCut);
 });
 $('strength').addEventListener('input', (e) => {
   S.strength = Number(e.target.value) / 100;
@@ -1651,6 +1849,11 @@ $('ex-back').addEventListener('click', () => {
 $('ex-go').addEventListener('click', runExport);
 $('ex-stop').addEventListener('click', () => S.abort?.abort());
 document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && $('editor').classList.contains('is-on') && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
+    e.preventDefault();
+    stepHist(e.shiftKey ? 1 : -1);
+    return;
+  }
   if (e.code === 'Space' && $('editor').classList.contains('is-on') && !['INPUT', 'BUTTON', 'TEXTAREA'].includes(e.target.tagName)) {
     e.preventDefault();
     togglePlay();
@@ -1671,80 +1874,57 @@ setLang(getLang());
 // ---------- Ашылу анимациясы ----------
 // Логотип сызылып шығады, жанынан «trimo» ашылады, сосын екеуі жоғарғы бұрыштағы орнына барады.
 
+// Анимацияның өзі styles.css ішінде, скриптке тәуелсіз жүреді. Мұнда тек біткен соң қабатты алып тастаймыз.
 let splashEnded;
 const splashDone = new Promise((r) => { splashEnded = r; });
 
 function runSplash() {
   const sp = $('splash');
-  const home = $('home');
   const root = document.documentElement;
   let over = false;
   const end = () => {
     if (over) return;
     over = true;
+    root.classList.add('no-splash');
     sp.remove();
-    home.classList.remove('intro');
     splashEnded();
   };
-  if (root.classList.contains('no-splash') || !sp.animate) { end(); return; }
-  // Не болса да экран қара күйінде қалып қоймасын.
-  const guard = setTimeout(end, 6000);
-  const start = () => {
-    try { play(); } catch { clearTimeout(guard); end(); }
-  };
-  const play = () => {
-    const lock = $('sp-lock');
-    const r = home.querySelector('.brand').getBoundingClientRect();
-    const W = lock.getBoundingClientRect().width;
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const k = Math.min(2.8, (vw * 0.74) / W);      // ортада тұрғандағы үлкендігі
-    const y = vh * 0.45 - k * 17;
-    const xIcon = vw / 2 - k * 17;                 // алдымен белгінің өзі ортада тұрады
-    const xLock = vw / 2 - (k * W) / 2;            // аты ашылғанда екеуі бірге ортаға келеді
-    const at = (x, yy, sc) => `translate(${x}px, ${yy}px) scale(${sc})`;
-    let all;
-    let lift;
-    if (root.classList.contains('calm')) {
-      // Телефонда «қозғалысты азайту» қосулы: ештеңе ұшпайды, логотип жай ғана көрініп, сөнеді.
-      for (const id of ['sp-stem', 'sp-bar']) $(id).style.strokeDashoffset = '0';
-      for (const id of ['sp-tile', 'sp-notch', 'sp-word']) $(id).style.opacity = '1';
-      lock.style.transform = at(xLock, y, k);
-      const T = 1700;
-      all = [
-        lock.animate([{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.72 }, { opacity: 0, offset: 1 }], { duration: T, fill: 'both' }),
-        $('sp-bg').animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.72 }, { opacity: 0, offset: 1 }], { duration: T, fill: 'both' }),
-      ];
-      lift = setTimeout(() => home.classList.remove('intro'), T * 0.72);
-    } else {
-      const T = 2000;
-      const o = { duration: T, fill: 'both' };
-      const io = 'cubic-bezier(.65, 0, .35, 1)', out = 'cubic-bezier(.2, .7, .2, 1)';
-      all = [
-        lock.animate([{ transform: at(xIcon, y, k), offset: 0 }, { transform: at(xIcon, y, k), offset: 0.5, easing: out }, { transform: at(xLock, y, k), offset: 0.7 }, { transform: at(xLock, y, k), offset: 0.76, easing: io }, { transform: at(r.left, r.top, 1), offset: 1 }], o),
-        $('sp-stem').animate([{ strokeDashoffset: 1, offset: 0 }, { strokeDashoffset: 1, offset: 0.05, easing: io }, { strokeDashoffset: 0, offset: 0.27 }, { strokeDashoffset: 0, offset: 1 }], o),
-        $('sp-bar').animate([{ strokeDashoffset: 1, offset: 0 }, { strokeDashoffset: 1, offset: 0.24, easing: out }, { strokeDashoffset: 0, offset: 0.4 }, { strokeDashoffset: 0, offset: 1 }], o),
-        $('sp-tile').animate([{ opacity: 0, transform: 'scale(.82)', offset: 0 }, { opacity: 0, transform: 'scale(.82)', offset: 0.38, easing: out }, { opacity: 1, transform: 'scale(1)', offset: 0.52 }, { opacity: 1, transform: 'scale(1)', offset: 1 }], o),
-        $('sp-notch').animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.38 }, { opacity: 1, offset: 0.52 }, { opacity: 1, offset: 1 }], o),
-        $('sp-word').animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)', offset: 0 }, { opacity: 0, clipPath: 'inset(0 100% 0 0)', offset: 0.5, easing: out }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', offset: 0.7 }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', offset: 1 }], o),
-        $('sp-bg').animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.78 }, { opacity: 0, offset: 1 }], o),
-      ];
-      // Басты беттің ішіндегісі логотип орнына жақындағанда көтеріліп шығады.
-      lift = setTimeout(() => home.classList.remove('intro'), T * 0.8);
-    }
-    const finish = () => { clearTimeout(lift); clearTimeout(guard); end(); };
-    all[0].finished.then(finish, finish);
-    // Күткісі келмеген адам бір басып өткізіп жібереді.
-    sp.addEventListener('pointerdown', () => { for (const a of all) a.finish(); }, { once: true });
-  };
-  // Бет артқы қойындыда ашылса, анимация көрінбей өтіп кетпесін: бет көрінгенде ғана бастаймыз.
-  if (document.visibilityState === 'visible') start();
+  if (root.classList.contains('no-splash')) { end(); return; }
+  // Күткісі келмеген адам бір басып өткізіп жібереді.
+  sp.addEventListener('pointerdown', end, { once: true });
+  $('sp-bg').addEventListener('animationend', end);
+  const arm = () => setTimeout(end, 2600);
+  if (!root.classList.contains('wait')) arm();
   else document.addEventListener('visibilitychange', function seen() {
-    if (document.visibilityState !== 'visible') return;
+    if (document.hidden) return;
     document.removeEventListener('visibilitychange', seen);
-    start();
+    arm();
   });
 }
 runSplash();
+
+// Тексеру беті: мекенжайдың соңына ?d қосса, телефонның күйі басты бетте жазылып шығады.
+if (/[?&]d\b/.test(location.search)) {
+  setTimeout(async () => {
+    const sp = window.__sp || {};
+    const flag = (k) => { try { return sessionStorage.getItem(k) || '-'; } catch { return 'x'; } };
+    let keys = [];
+    try { keys = await caches.keys(); } catch { /* кэш жабық */ }
+    const el = $('dbg');
+    el.textContent = [
+      'trimo ' + APP_V,
+      'html: ' + (document.documentElement.className || '-'),
+      'reduce: ' + matchMedia('(prefers-reduced-motion: reduce)').matches + ' · hidden: ' + sp.hidden,
+      'anim: ' + ((sp.log || []).join(' ') || 'none'),
+      'skip: ' + flag('trimo-skip') + ' · coi: ' + flag('trimo-coi') + ' · iso: ' + self.crossOriginIsolated,
+      'sw: ' + !!navigator.serviceWorker?.controller + ' · ' + keys.join(','),
+      'app: ' + isStandalone + ' · ' + window.innerWidth + 'x' + window.innerHeight,
+      'err: ' + ((sp.err || []).join(' | ') || 'none'),
+      navigator.userAgent.replace(/Mozilla\/5\.0 |\(KHTML, like Gecko\) /g, ''),
+    ].join('\n');
+    el.hidden = false;
+  }, 3200);
+}
 
 requestAnimationFrame(tick);
 
@@ -1818,4 +1998,4 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 // Сынақ үшін: жергілікті мекенжайда ғана ашық.
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab: openTool, openTool, closeTool, selectText, runSubs, openStyle, openWrite, applyTpl, seek, time: () => scrub, video: () => v, splitHere, deletePiece, pieceAt, setLang, t, swap: (on) => { swapOk = on; standbyAt = -2; }, getBoxes: () => ovBoxes, thumbs: () => thumbs.filter(Boolean).length, TEMPLATES };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab: openTool, openTool, closeTool, selectText, runSubs, openStyle, openWrite, applyTpl, seek, time: () => scrub, video: () => v, splitHere, deletePiece, pieceAt, setLang, t, paint, hist, stepHist, commit, swap: (on) => { swapOk = on; standbyAt = -2; }, getBoxes: () => ovBoxes, thumbs: () => thumbs.filter(Boolean).length, TEMPLATES };

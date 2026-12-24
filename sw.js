@@ -1,9 +1,9 @@
 // Trimo қабығын сақтайды: интернет жоқта да ашылады.
 // Әрқашан алдымен желіден алады, сондықтан жаңарту бірден келеді.
-const CACHE = 'trimo-v11';
+const CACHE = 'trimo-v12';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'detect.js', 'retake.js', 'text.js', 'subs.js', 'sub-worker.js', 'i18n.js',
-  'vendor/mediabunny.min.js', 'fonts/Onest-VF.ttf',
+  'vendor/mediabunny.min.js', 'fonts/Inter-VF.woff2', 'fonts/t/onest.woff2', 'fonts/t/playfair.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest',
 ];
 
