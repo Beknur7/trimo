@@ -1,17 +1,25 @@
-// Эффект парағы #sh-fx: үш қойынды (эффект, өту, маска), әрқайсысында тізім мен бір ползунок.
+// Эффект парағы #sh-fx: төрт қойынды (эффект, өту, маска, жылдамдық), әрқайсысында тізім, алғашқы үшеуінде ползунок.
 import { t } from '../i18n.js';
 import { $, outTime, S } from './core.js';
+import { refreshStats } from './editor.js';
 import { EFFECTS, joins, MASKS, TRANS } from './fx.js';
 import { seek, togglePlay, v } from './play.js';
 
 // ---------- Эффект парағы ----------
 // key: S.fx ішіндегі таңдау, val: ползунок өзгертетін мән, lo/hi: ползунктың екі шетіндегі жазу.
+// Жылдамдық S.fx-те емес, S.speed-те тұрады (оны core.js-тегі outTime қолданады), сондықтан get/set бөлек.
 
 const TABS = {
   fx: { list: EFFECTS, pre: 'ef.', key: 'key', val: 'power', min: 0.1, max: 1, lo: 'sd.weak', hi: 'sd.strong' },
   trans: { list: TRANS, pre: 'tr.', key: 'trans', val: 'tdur', min: 0.2, max: 1.4, lo: 'vfx.short', hi: 'vfx.long' },
   mask: { list: MASKS, pre: 'mk.', key: 'mask', val: 'msize', min: 0.4, max: 1, lo: 'vfx.small', hi: 'vfx.big' },
+  speed: { list: ['0.5', '0.75', '1.25', '1.5', '2'] },
 };
+const get = (name) => (name === 'speed' ? (S.speed === 1 ? null : String(S.speed)) : S.fx[TABS[name].key]);
+function set(name, key) {
+  if (name === 'speed') { S.speed = key ? Number(key) : 1; refreshStats(); }
+  else S.fx = { ...S.fx, [TABS[name].key]: key };
+}
 let tab = 'fx';
 
 export function fillFx() {
@@ -19,15 +27,21 @@ export function fillFx() {
   for (const b of $('fx-tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   for (const b of $('fx-list').children) {
     b.hidden = !!b.dataset.tab && b.dataset.tab !== tab;
-    b.setAttribute('aria-pressed', String((b.dataset.key || null) === S.fx[T.key]));
+    b.setAttribute('aria-pressed', String((b.dataset.key || null) === get(tab)));
   }
-  const on = !!S.fx[T.key];
-  $('fx-val').value = Math.round((S.fx[T.val] - T.min) / (T.max - T.min) * 100);
-  $('fx-val').disabled = !on;
-  $('fx-range').classList.toggle('is-off', !on);
-  $('fx-lo').textContent = t(T.lo);
-  $('fx-hi').textContent = t(T.hi);
-  $('fx-hint').hidden = !(tab === 'trans' && S.segs.length < 2);
+  $('fx-list').firstChild.textContent = tab === 'speed' ? '1×' : t('lk.none');
+  const on = !!get(tab);
+  $('fx-range').hidden = !T.val;
+  if (T.val) {
+    $('fx-val').value = Math.round((S.fx[T.val] - T.min) / (T.max - T.min) * 100);
+    $('fx-val').disabled = !on;
+    $('fx-range').classList.toggle('is-off', !on);
+    $('fx-lo').textContent = t(T.lo);
+    $('fx-hi').textContent = t(T.hi);
+  }
+  const hint = tab === 'trans' && S.segs.length < 2 ? 'vfx.hint' : tab === 'speed' ? 'vfx.speed.hint' : null;
+  $('fx-hint').hidden = !hint;
+  if (hint) $('fx-hint').textContent = t(hint);
 }
 
 // Өту таңдалғанда бірінші түйіскен жердің алдынан ойнатып көрсетеміз.
@@ -37,7 +51,7 @@ function showJoin() {
   // Жіктің алдындағы пауза кесілген болуы мүмкін: дайын видеода жікке 0,8 секунд қалған жерді іздейміз.
   const lead = S.fx.tdur / 2 + 0.5;
   let at = j - lead;
-  for (let i = 0; i < 6 && at > 0; i++) at -= lead - (outTime(j) - outTime(at));
+  for (let i = 0; i < 6 && at > 0; i++) at -= (lead - (outTime(j) - outTime(at))) * S.speed;
   seek(Math.max(0, at));
   if (v.paused) togglePlay();
 }
@@ -46,9 +60,8 @@ export function buildFxUi() {
   for (const b of $('fx-tabs').children) b.addEventListener('click', () => { tab = b.dataset.tab; fillFx(); });
   const none = document.createElement('button');
   none.type = 'button';
-  none.dataset.i18n = 'lk.none';
   none.addEventListener('click', () => {
-    S.fx = { ...S.fx, [TABS[tab].key]: null };
+    set(tab, null);
     fillFx();
   });
   $('fx-list').appendChild(none);
@@ -58,9 +71,9 @@ export function buildFxUi() {
       b.type = 'button';
       b.dataset.key = key;
       b.dataset.tab = name;
-      b.dataset.i18n = T.pre + key;
+      if (T.pre) b.dataset.i18n = T.pre + key; else b.textContent = key.replace('.', ',') + '×';
       b.addEventListener('click', () => {
-        S.fx = { ...S.fx, [T.key]: key };
+        set(name, key);
         fillFx();
         if (name === 'trans') showJoin();
       });
@@ -69,6 +82,6 @@ export function buildFxUi() {
   }
   $('fx-val').addEventListener('input', (e) => {
     const T = TABS[tab];
-    S.fx = { ...S.fx, [T.val]: T.min + Number(e.target.value) / 100 * (T.max - T.min) };
+    if (T.val) S.fx = { ...S.fx, [T.val]: T.min + Number(e.target.value) / 100 * (T.max - T.min) };
   });
 }

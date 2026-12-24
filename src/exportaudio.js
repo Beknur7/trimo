@@ -4,9 +4,11 @@ import { fitAudio } from './audiofit.js';
 import { FADE } from './core.js';
 import { abortError } from './export.js';
 import { makeMixer } from './soundmix.js';
+import { makeStretcher } from './stretch.js';
 
 // runs: қалатын бөліктер (clips.js runsFor); tracks(src): сол видеоның ашылған жолдары; sr, ch: шығатын пішін.
-export async function writeAudio(runs, tracks, audioSource, sr, ch, signal) {
+// speed 1 болмаса, видеоның дыбысы үнін сақтап созылады не қысылады; музыка өз жылдамдығымен қалады.
+export async function writeAudio(runs, tracks, audioSource, sr, ch, signal, speed = 1) {
   let outFrames = 0; // бөліктерден неше үлгі алынды
   let wrote = 0;     // файлға неше үлгі жазылды (араластырғыш бөлік-бөлігімен қайтарады, сондықтан кешігіп жүреді)
   const write = async (data) => {
@@ -17,11 +19,16 @@ export async function writeAudio(runs, tracks, audioSource, sr, ch, signal) {
   };
   // Музыка не дауыс өңдеуі қойылса, дыбыс жазылар алдында араластырғыштан өтеді.
   const mixer = await makeMixer(sr, ch);
+  const stretch = Math.abs(speed - 1) > 0.01 ? makeStretcher(speed, sr, ch) : null;
+  const mix = async (data, len) => {
+    if (!mixer) { await write(data); return; }
+    for (const part of await mixer.push(data, len)) await write(part);
+  };
   const emit = async (data, len) => {
     if (len <= 0) return;
     outFrames += len;
-    if (!mixer) { await write(data); return; }
-    for (const part of await mixer.push(data, len)) await write(part);
+    if (!stretch) { await mix(data, len); return; }
+    for (const [d, n] of stretch.push(data, len)) await mix(d, n);
   };
   for (let ri = 0; ri < runs.length; ri++) {
     const run = runs[ri];
@@ -49,6 +56,7 @@ export async function writeAudio(runs, tracks, audioSource, sr, ch, signal) {
     // Дыбыс видеодан қысқа болса, қалғанын тыныштықпен толтырамыз: әйтпесе келесі бөліктің дыбысы ерте шығады.
     await emit(new Float32Array((stop - outFrames) * ch), stop - outFrames);
   }
+  if (stretch) for (const [d, n] of stretch.flush()) await mix(d, n);
   if (mixer) for (const part of await mixer.flush()) await write(part);
   audioSource.close();
 }

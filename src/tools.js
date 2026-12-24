@@ -55,7 +55,7 @@ export function refreshUi() {
   $('sh-write').hidden = S.sheet !== 'write';
   fillSubPanel();
   if (S.tab === 'clip' && S.piece) {
-    $('cl-del').disabled = outDuration() - (S.piece.end - S.piece.start) < 0.1; // соңғы қалған бөлікті өшіртпейміз
+    $('cl-del').disabled = outDuration() * S.speed - (S.piece.end - S.piece.start) < 0.1; // соңғы қалған бөлікті өшіртпейміз
     $('cl-left').disabled = !neighbour(S.piece, -1);
     $('cl-right').disabled = !neighbour(S.piece, 1);
   }

@@ -19,7 +19,7 @@ function takeSnap() {
     key: JSON.stringify({
       segs: S.segs.map((g) => [g.src, g.in, g.out]),
       layer: S.layer, marks: S.marks, pauses: S.pauses, retakes: S.retakes, useRetakes: S.useRetakes, strength: S.strength,
-      texts: S.texts, subs: { lines, words, edited, timed, style }, shade: S.shade, look: S.look, sound: S.sound, pics: S.pics, fx: S.fx,
+      texts: S.texts, subs: { lines, words, edited, timed, style }, shade: S.shade, look: S.look, sound: S.sound, pics: S.pics, fx: S.fx, speed: S.speed,
     }),
     sel: S.sel, subSel: S.subSel,
   };
@@ -66,6 +66,7 @@ function applySnap(snap) {
   S.sound = d.sound;
   S.pics = d.pics;
   S.fx = d.fx;
+  S.speed = d.speed;
   if (!S.pics.some((x) => x.id === S.picSel)) S.picSel = null;
   if (!S.sound.tracks.some((x) => x.id === S.trackSel)) S.trackSel = null;
   Object.assign(S.subs, d.subs);

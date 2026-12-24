@@ -136,6 +136,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
   try {
     const last = runs[runs.length - 1];
     const total = last.o + last.end - last.in;
+    const speed = S.speed, thin = speed >= 1.9;
     // Дыбыстың пішіні бірінші видеодан алынады, қалғандары соған келтіріледі.
     // Музыка не эффект қосылса, дыбыс стерео жазылады: видеоның өзі моно болса да, музыка тарылмайды.
     const sr = S.srcs[0].sampleRate, ch = S.sound.tracks.length ? 2 : S.srcs[0].channels;
@@ -172,7 +173,8 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
 
     const videoJob = (async () => {
       let lastUi = 0;
-      let outEnd = 0;
+      let outEnd = 0; // жылдамдықсыз уақытпен
+      let due = 0;    // келесі кадр ең ерте қай сәтте шығады
       for (const grp of groups) {
         const { vt } = await tracks(grp[0].src);
         const sink = new VideoSampleSink(vt);
@@ -189,6 +191,9 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           const outTs = Math.max(outEnd, run.o + (from - run.in));
           const dur = Math.min(te, run.end) - from - (outTs - (run.o + from - run.in));
           if (te <= run.in + 1e-4 || dur < 1e-3) { sample.close(); continue; }
+          // Тездетілген видеода кадр жиілігі 30-дан аспасын: ерте келген кадр салынбайды.
+          if (thin && outTs / speed < due - 0.004) { sample.close(); outEnd = outTs + dur; continue; }
+          due = outTs / speed + 1 / 30;
           g.fillStyle = '#000';
           g.fillRect(0, 0, size.w, size.h);
           sample.drawWithFit(g, { fit: 'contain' });
@@ -197,7 +202,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           drawShade(g, size.w, size.h);
           if (texts.length) drawTexts(g, size.w, size.h, texts, run.tl + (from - run.in));
           sample.close();
-          await videoSource.add(outTs, dur);
+          await videoSource.add(outTs / speed, thin ? 1 / 30 : dur / speed);
           outEnd = outTs + dur;
           const now = performance.now();
           if (now - lastUi > 150) { lastUi = now; onProgress(Math.min(0.99, outTs / total)); }
@@ -206,7 +211,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
       videoSource.close();
     })();
 
-    const audioJob = audioSource ? writeAudio(runs, tracks, audioSource, sr, ch, signal) : Promise.resolve();
+    const audioJob = audioSource ? writeAudio(runs, tracks, audioSource, sr, ch, signal, speed) : Promise.resolve();
 
     const results = await Promise.allSettled([videoJob, audioJob]);
     const bad = results.find((r) => r.status === 'rejected');

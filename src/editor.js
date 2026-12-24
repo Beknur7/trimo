@@ -35,6 +35,7 @@ export function startEditor() {
   S.sound = soundOff();
   S.trackSel = null;
   S.fx = fxOff();
+  S.speed = 1;
   S.pics = [];
   S.picSel = null;
   $('editor').classList.remove('is-full');

@@ -163,6 +163,7 @@ export const resetPill = () => { pillCut = null; };
 // Алдын ала көру: түпнұсқа видео ойнайды, кесілген жерге жеткенде аттап өтеді.
 export function tick() {
   soundTick();
+  for (const p of [v, vb]) if (p.playbackRate !== S.speed) p.playbackRate = S.speed;
   if ($('editor').classList.contains('is-on')) {
     if (!v.paused && !v.seeking && v._seg) {
       const t = timeOf(v);

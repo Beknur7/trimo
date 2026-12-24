@@ -30,6 +30,7 @@ export const S = {
   sound: { vol: 100, bass: 0, clear: 0, tight: 0, clean: 0, echo: 0, tracks: [] }, // дауыс өңдеу (voice.js) мен дыбыс жолдары (sound.js)
   trackSel: null,
   fx: { key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8 }, // эффект, видеолар арасындағы өту, маска (fx.js)
+  speed: 1, // бүкіл видеоның жылдамдығы (0.5 … 2)
   pics: [], picSel: null, // видео үстіндегі фотолар (pics.js)
   subBusy: false, subJob: null, subSel: null,
   subs: {
@@ -90,6 +91,7 @@ export function cutAt(t) {
   for (const c of S.cuts) if (c.on && t >= c.start && t < c.end) return c;
   return null;
 }
+// Таймлайн сәті дайын видеоның нешінші секунды болады: кесілген жерлер алынады, жылдамдық ескеріледі.
 export function outTime(t) {
   let cut = 0;
   for (const c of S.cuts) {
@@ -97,9 +99,9 @@ export function outTime(t) {
     if (t >= c.end) cut += c.end - c.start;
     else if (t > c.start) cut += t - c.start;
   }
-  return t - cut;
+  return (t - cut) / S.speed;
 }
 export function outDuration() {
-  return S.duration - activeCuts().reduce((a, c) => a + c.end - c.start, 0);
+  return (S.duration - activeCuts().reduce((a, c) => a + c.end - c.start, 0)) / S.speed;
 }
 export function fail(el, msg) { el.textContent = msg; el.hidden = false; }
