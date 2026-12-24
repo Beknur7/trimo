@@ -1,6 +1,7 @@
 // Бөліктер: бөлу, өшіру, шетінен тарту, мәтін жолағын тарту, таймлайнды басу.
 import { $, activeCuts, cutAt, fmtSec, PPS, S, T, tl, TL, Y_CLIP, Y_LANE } from './core.js';
-import { paint, rebuild } from './editor.js';
+import { movePiece } from './clips.js';
+import { paint, rebuild, resegment } from './editor.js';
 import { landing, pushSeek, seek, v } from './play.js';
 import { laneAdd, padW } from './timeline.js';
 import { addText, clamp, openTool, refreshUi, selText } from './tools.js';
@@ -11,6 +12,7 @@ import { addText, clamp, openTool, refreshUi, selText } from './tools.js';
 function bounds() {
   const b = new Set([0, S.duration]);
   for (const m of S.marks) b.add(m);
+  for (const g of S.segs) b.add(g.t0);
   for (const c of activeCuts()) { b.add(Math.max(0, c.start)); b.add(Math.min(S.duration, c.end)); }
   return [...b].sort((x, y) => x - y);
 }
@@ -49,6 +51,32 @@ export function deletePiece() {
   S.tab = null;
   rebuild();
   refreshUi();
+}
+
+// Таңдалған бөліктің көршісі: dir -1 сол жақтағы, 1 оң жақтағы қалатын бөлік (арадағы кесінділерден аттайды).
+export function neighbour(p, dir) {
+  if (!p) return null;
+  const b = bounds();
+  const list = [];
+  for (let i = 0; i < b.length - 1; i++) if (b[i + 1] - b[i] > 0.02 && !cutAt((b[i] + b[i + 1]) / 2)) list.push({ start: b[i], end: b[i + 1] });
+  let i = list.findIndex((x) => Math.abs(x.start - p.start) < 0.01);
+  if (i < 0) return null;
+  // Екі кесіндінің арасында қалған қиқымды көрші деп санамаймыз: онымен ауысқаны көзге көрінбейді.
+  for (i += dir; list[i] && list[i].end - list[i].start < 0.3;) i += dir;
+  return list[i] || null;
+}
+
+// Бөлікті көршісімен орын ауыстырады.
+export function shiftPiece(dir) {
+  const p = S.piece;
+  const n = neighbour(p, dir);
+  if (!n) return;
+  v.pause();
+  const at = movePiece(p.start, p.end, dir < 0 ? n.start : n.end);
+  if (at == null) return;
+  resegment();
+  seek(at + 0.01);
+  showPiece(pieceAt(at + 0.01));
 }
 
 // Бөліктің шеті кесілген жермен шектессе, сол кесіндінің арғы шетін береді: бөлікті соған дейін ұзартуға болады.

@@ -5,6 +5,7 @@ import { phrases, SR } from '../retake.js';
 import { HOP } from '../detect.js';
 import { loadFont, TEMPLATES } from '../text.js';
 import { $, fail, S, T } from './core.js';
+import { timelinePcm } from './clips.js';
 import { seek, v } from './play.js';
 import { placeSel, selItem } from './pieces.js';
 import { clamp, fillWrite, refreshUi } from './tools.js';
@@ -90,7 +91,7 @@ function subWhy(m) {
 }
 
 export function runSubs(oneThread = false) {
-  if (S.subBusy || !S.pcm || !S.levels) return;
+  if (S.subBusy || !S.segs.length || !S.levels) return;
   $('sb-err').hidden = true;
   $('sb-hint').hidden = false;
   const chunks = makeChunks(phrases(S.db, HOP, S.duration, S.levels), S.duration);
@@ -163,7 +164,7 @@ export function runSubs(oneThread = false) {
     console.error(e.message || e);
     subFail(t('sb.err.device'), 'worker · ' + String(e.message || 'load').slice(0, 160));
   };
-  subWorker.postMessage({ type: 'run', pcm: S.pcm, sr: SR, chunks: chunks.map((c) => ({ start: c.start, end: c.end })) });
+  subWorker.postMessage({ type: 'run', pcm: timelinePcm(), sr: SR, chunks: chunks.map((c) => ({ start: c.start, end: c.end })) });
 }
 
 export function clearSubs() {

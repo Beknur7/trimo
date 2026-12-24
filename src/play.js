@@ -2,6 +2,7 @@
 import { t } from '../i18n.js';
 import { keptSegments } from '../detect.js';
 import { $, activeCuts, cutAt, fmt, outTime, PPS, S, T, tl } from './core.js';
+import { locate, segEnd } from './clips.js';
 import { draw } from './timeline.js';
 import { placeSel, selDrag } from './pieces.js';
 import { clamp, fillWrite } from './tools.js';
@@ -10,13 +11,49 @@ import { drawOverlay } from './overlay.js';
 
 // ---------- Уақыт: сызық ортада тұрады, таймлайн астынан жылжиды ----------
 
-const now = () => T.scrub;
+export let v = $('v');    // көрініп, ойнап тұрған ойнатқыш
+export let vb = $('v2'); // күтіп тұрған екіншісі: келесі секіретін жерде дайын тұрады
+
+// Ойнатқышты таймлайндағы t сәтіне қояды. Ол сәт басқа видеода болса, алдымен сол видеоны жүктейді.
+// Видео ауысса true қайтарады (ондайда ойнату тоқтайды, қайта қосу керек).
+function put(el, t, m = locate(t)) {
+  const fresh = el._sid !== m.src.id;
+  if (fresh) { el._sid = m.src.id; el.src = m.src.url; el.load(); }
+  el._seg = m.seg;
+  el._want = m.local;
+  try { el.currentTime = m.local; } catch { /* видео әлі дайын емес: loadedmetadata кезінде қойылады */ }
+  return fresh;
+}
+// Ойнатқыш қазір таймлайнның қай сәтін көрсетіп тұр.
+const timeOf = (el) => (el._seg ? el._seg.t0 + (el.currentTime - el._seg.in) : 0);
+
+for (const el of [v, vb]) {
+  el.addEventListener('loadedmetadata', () => {
+    if (el._want != null && Math.abs(el.currentTime - el._want) > 0.02) el.currentTime = el._want;
+  });
+  // Клиптің файлы таймлайн бітпей тұрып бітсе, келесі клипке өтеміз.
+  el.addEventListener('ended', () => {
+    if (el !== v || !v._seg) return;
+    const to = hop(segEnd(v._seg) + 0.001);
+    if (to >= S.duration - 0.05) return;
+    if (!swapTo(to)) { put(v, to); T.scrub = to; v.play().catch(() => {}); }
+  });
+}
+
+// Екі ойнатқыш та жобаның кадрына дәл қойылады: өлшемі басқа видео сақталғандағыдай, сол кадрдың ішінде көрінеді.
+export function fitPlayers(x, y, w, h) {
+  for (const el of [v, vb]) Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+}
+
+export function resetPlayers() {
+  for (const el of [v, vb]) { el._sid = null; el._seg = null; put(el, 0); }
+  T.standbyAt = -2;
+}
 
 export function pushSeek() {
-  if (v.seeking) return;
-  if (Math.abs((v.currentTime || 0) - T.scrub) > 0.02) {
-    try { v.currentTime = T.scrub; } catch { /* видео әлі дайын емес */ }
-  }
+  if (v.seeking || !S.segs.length) return;
+  const m = locate(T.scrub);
+  if (v._seg !== m.seg || v._sid !== m.src.id || Math.abs((v.currentTime || 0) - m.local) > 0.02) put(v, T.scrub, m);
 }
 
 export function seek(t) {
@@ -31,16 +68,24 @@ export function setPlaying(on) {
 
 // ---------- Кесілген жерде кідірмей ойнату ----------
 // Бір ойнатқышпен кесіндіден аттап өткенде телефон жаңа жерді іздеп, видео бір сәт тоқтап қалады.
-// Сондықтан екінші ойнатқыш келесі кесіндінің соңында алдын ала дайын тұрады, жеткенде соған ауысамыз.
-
-export let v = $('v');    // көрініп, ойнап тұрған ойнатқыш
-export let vb = $('v2'); // күтіп тұрған екіншісі: келесі кесіндінің соңында дайын тұрады
+// Сондықтан екінші ойнатқыш келесі секіретін жерде (кесіндінің соңы не келесі клиптің басы)
+// алдын ала дайын тұрады, жеткенде соған ауысамыз.
 
 // Кесіндіден кейін қай сәтке түсеміз. Кесінділер жалғасып тұрса, бәрінен бірден өтеміз.
 export function landing(c) {
   let to = c.end + 0.001;
   for (let k = cutAt(to); k && k.end + 0.001 > to; k = cutAt(to)) to = k.end + 0.001;
   return to;
+}
+// x сәті кесілген жерге түссе, оның соңын береді.
+const hop = (x) => { const k = cutAt(x); return k ? landing(k) : x; };
+
+// t сәтінен кейін ойнатқыш қай жерге секіруі керек: келесі кесіндінің соңы не келесі клиптің басы. Жоқ болса -1.
+function jumpAfter(t) {
+  const c = activeCuts().find((k) => k.end > t + 0.02);
+  const g = S.segs.find((x) => x.t0 > t + 0.02);
+  if (g && (!c || g.t0 < c.start)) return hop(g.t0 + 0.001);
+  return c ? landing(c) : -1;
 }
 
 // Телефон дыбысты видеоны тек саусақ басылған сәтте бастауға рұқсат береді.
@@ -60,18 +105,17 @@ function prime() {
 function prep() {
   let at = -1;
   if (T.swapOk) {
-    const c = activeCuts().find((k) => k.end > T.scrub + 0.02);
-    if (c) at = landing(c);
+    at = jumpAfter(T.scrub);
     if (at >= S.duration - 0.05) at = -1;
   }
   if (at === T.standbyAt) return;
   T.standbyAt = at;
-  if (at >= 0) { try { vb.currentTime = at; } catch { /* видео әлі дайын емес */ } }
+  if (at >= 0) put(vb, at);
 }
 
 function swapTo(to) {
   const a = v, b = vb;
-  if (!T.swapOk || Math.abs(T.standbyAt - to) > 0.01 || b.seeking || b.readyState < 2 || Math.abs(b.currentTime - to) > 0.06) return false;
+  if (!T.swapOk || Math.abs(T.standbyAt - to) > 0.01 || b.seeking || b.readyState < 2 || Math.abs(timeOf(b) - to) > 0.06) return false;
   v = b;
   vb = a;
   let p;
@@ -89,7 +133,7 @@ function swapTo(to) {
     vb = b;
     a.classList.add('is-on');
     b.classList.remove('is-on');
-    a.currentTime = to;
+    put(a, to);
     a.play().catch(() => {});
   });
   return true;
@@ -101,7 +145,8 @@ export function togglePlay() {
     if (!kept.length) return;
     const last = kept[kept.length - 1].end;
     if (T.scrub >= last - 0.05) T.scrub = kept[0].start;
-    if (Math.abs((v.currentTime || 0) - T.scrub) > 0.02) v.currentTime = T.scrub;
+    const m = locate(T.scrub);
+    if (v._seg !== m.seg || Math.abs((v.currentTime || 0) - m.local) > 0.02) put(v, T.scrub, m);
     prime();
     v.play().catch(() => {});
   } else {
@@ -116,15 +161,21 @@ export const resetPill = () => { pillCut = null; };
 // Алдын ала көру: түпнұсқа видео ойнайды, кесілген жерге жеткенде аттап өтеді.
 export function tick() {
   if ($('editor').classList.contains('is-on')) {
-    if (!v.paused && !v.seeking) {
-      const t = v.currentTime;
+    if (!v.paused && !v.seeking && v._seg) {
+      const t = timeOf(v);
       const c = cutAt(t);
-      if (c) {
-        const to = landing(c);
-        if (to >= S.duration - 0.05) { v.pause(); T.scrub = c.start; v.currentTime = c.start; }
-        else if (!swapTo(to)) v.currentTime = to;
-      } else {
+      // Кесілген жерге не клиптің соңына жеттік пе. Соңына бір кадр қалғанда өтеміз, артық кадр көрінбесін.
+      const to = c ? landing(c) : t >= segEnd(v._seg) - 0.03 ? hop(segEnd(v._seg) + 0.001) : -1;
+      if (to < 0) {
         T.scrub = t;
+      } else if (to >= S.duration - 0.05) {
+        v.pause();
+        T.scrub = c ? c.start : Math.min(t, S.duration);
+        if (c) put(v, c.start);
+      } else if (!swapTo(to)) {
+        const fresh = put(v, to);
+        T.scrub = to;
+        if (fresh) v.play().catch(() => {});
       }
     }
     if (!vb.seeking) prep();

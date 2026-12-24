@@ -1,18 +1,21 @@
-// Видеоны ашу: файлды оқу, дауысты талдау, пауза мен қайталауды табу.
+// Видеоны ашу мен қосу: файлды оқу, дауысты талдау, қайталауды табу (openFile, addFile).
 import { ALL_FORMATS, AudioSampleSink, BlobSource, Input } from '../vendor/mediabunny.min.js';
 import { t } from '../i18n.js';
 import { analyzeLevels, DB_MIN, HOP } from '../detect.js';
 import { analyzeRetakes, SR } from '../retake.js';
-import { $, fail, S, show } from './core.js';
-import { startEditor } from './editor.js';
+import { $, fail, S, show, toast } from './core.js';
+import { addSource, newProject } from './clips.js';
+import { resegment, startEditor } from './editor.js';
+import { seek, v } from './play.js';
+import { buildThumbs } from './timeline.js';
+import { commit } from './history.js';
 
 // ---------- 1. Видеоны ашу, дауысты талдау ----------
 
-export async function openFile(file) {
-  $('home-err').hidden = true;
-  if (!file) return;
-  show('busy');
-  setBar('busy', 0);
+let nextSrc = 1;
+
+// Бір видеоны оқып, талдап береді: ұзақтығы, дыбыс деңгейі, қайталаулар. Ашуға да, қосуға да ортақ.
+async function readSource(file, onProgress) {
   let input;
   try {
     input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
@@ -23,33 +26,69 @@ export async function openFile(file) {
     if (!(await at.canDecode())) throw new UserError(t('err.audiofmt'));
 
     const duration = await input.computeDuration();
-    const { db, pcm } = await readEnvelope(at, duration, (p) => setBar('busy', p));
-
-    if (S.url) URL.revokeObjectURL(S.url);
-    S.file = file;
-    S.name = file.name || t('video');
-    S.url = URL.createObjectURL(file);
-    S.duration = duration;
-    S.width = vt.displayWidth;
-    S.height = vt.displayHeight;
-    S.db = db;
-    S.pcm = pcm;
-    S.levels = analyzeLevels(db);
-    S.retakes = [];
+    const { db, pcm } = await readEnvelope(at, duration, onProgress);
+    const levels = analyzeLevels(db);
+    let retakes = [];
     try {
-      S.retakes = analyzeRetakes(pcm, db, HOP, duration, S.levels).retakes.map((r) => ({ ...r, kind: 'retake', on: true }));
+      retakes = analyzeRetakes(pcm, db, HOP, duration, levels).retakes;
     } catch (e) {
       console.error(e);
     }
-    S.canDecodeVideo = await vt.canDecode();
+    return {
+      id: nextSrc++, file, name: file.name || t('video'), url: URL.createObjectURL(file),
+      duration, width: vt.displayWidth, height: vt.displayHeight, db, pcm, levels, retakes,
+      sampleRate: at.sampleRate, channels: at.numberOfChannels,
+      canDecode: await vt.canDecode(), thumbs: [], thumbNext: 0,
+    };
+  } finally {
+    input?.dispose?.();
+  }
+}
+
+export async function openFile(file) {
+  $('home-err').hidden = true;
+  if (!file) return;
+  show('busy');
+  setBar('busy', 0);
+  try {
+    const src = await readSource(file, (p) => setBar('busy', p));
+    for (const old of S.srcs) URL.revokeObjectURL(old.url);
+    S.name = src.name;
+    S.width = src.width;
+    S.height = src.height;
+    S.canDecodeVideo = src.canDecode;
+    newProject(src);
     startEditor();
   } catch (e) {
     console.error(e);
     show('home');
     fail($('home-err'), e instanceof UserError ? e.message : t('err.open'));
   } finally {
-    input?.dispose?.();
     $('file').value = '';
+  }
+}
+
+// Редактор ашық тұрғанда тағы бір видео қосады: таймлайнның соңына жалғанады.
+export async function addFile(file) {
+  if (!file) return;
+  v.pause();
+  show('busy');
+  setBar('busy', 0);
+  try {
+    const src = await readSource(file, (p) => setBar('busy', p));
+    S.canDecodeVideo = S.canDecodeVideo && src.canDecode;
+    const at = addSource(src);
+    show('editor');
+    resegment();
+    seek(at + 0.001);
+    buildThumbs();
+    commit();
+  } catch (e) {
+    console.error(e);
+    show('editor');
+    toast(e instanceof UserError ? e.message : t('err.open'));
+  } finally {
+    $('file2').value = '';
   }
 }
 

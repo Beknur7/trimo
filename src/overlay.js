@@ -1,7 +1,7 @@
 // Видео үстіндегі қабат: мәтінді салу, саусақпен жылжыту мен үлкейту.
 import { drawTexts, SIZE_MAX, SIZE_MIN } from '../text.js';
 import { $, og, ov, S, T } from './core.js';
-import { togglePlay, v } from './play.js';
+import { fitPlayers, togglePlay, v } from './play.js';
 import { clamp, fillStyle, openTool, openWrite, selectText, styleTarget } from './tools.js';
 import { allItems } from './subtitles.js';
 
@@ -34,7 +34,8 @@ export function drawOverlay() {
   if (!S.width || !w || !h) { ovBoxes = []; return; }
   const k = Math.min(w / S.width, h / S.height);
   const ox = (w - S.width * k) / 2, oy = (h - S.height * k) / 2;
-  ovRect = { ox, oy, k };
+  if (ovRect.ox !== ox || ovRect.oy !== oy || ovRect.k !== k || ovRect.w !== S.width) fitPlayers(ox, oy, S.width * k, S.height * k);
+  ovRect = { ox, oy, k, w: S.width };
   const items = allItems();
   if (!items.length) { ovBoxes = []; return; }
   og.setTransform(dpr * k, 0, 0, dpr * k, ox * dpr, oy * dpr);

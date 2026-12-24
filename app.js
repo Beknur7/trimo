@@ -2,11 +2,12 @@
 import { getLang, onLang, setLang, t } from './i18n.js';
 import { TEMPLATES } from './text.js';
 import { $, activeCuts, outDuration, PPS, S, show, T, tl } from './src/core.js';
-import { openFile } from './src/open.js';
+import { locate } from './src/clips.js';
+import { addFile, openFile } from './src/open.js';
 import { paint, rebuild, recut, refreshStats, toggleCut } from './src/editor.js';
 import { pillCut, pushSeek, resetPill, seek, setPlaying, tick, togglePlay, v, vb } from './src/play.js';
-import { layoutTimeline, stopThumbs, thumbs } from './src/timeline.js';
-import { deletePiece, onTimelineClick, pieceAt, selItem, splitHere } from './src/pieces.js';
+import { layoutTimeline, stopThumbs } from './src/timeline.js';
+import { deletePiece, onTimelineClick, pieceAt, selItem, shiftPiece, splitHere } from './src/pieces.js';
 import {
   addText, applyTpl, buildStyleUi, clamp, closeTool, liftSheet, openStyle, openTool, openWrite, refreshUi,
   removeText, selectText,
@@ -20,6 +21,7 @@ import './src/shell.js';
 // ---------- Оқиғалар ----------
 
 $('file').addEventListener('change', (e) => openFile(e.target.files[0]));
+$('file2').addEventListener('change', (e) => addFile(e.target.files[0]));
 
 const home = $('home');
 home.addEventListener('dragover', (e) => { e.preventDefault(); home.classList.add('drag'); });
@@ -105,6 +107,8 @@ $('tab-sub').addEventListener('click', () => { v.pause(); openTool('sub'); });
 $('tab-split').addEventListener('click', splitHere);
 $('cl-split').addEventListener('click', splitHere);
 $('cl-del').addEventListener('click', deletePiece);
+$('cl-left').addEventListener('click', () => { shiftPiece(-1); commit(); });
+$('cl-right').addEventListener('click', () => { shiftPiece(1); commit(); });
 for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', closeTool);
 $('tx-add').addEventListener('click', addText);
 $('tx-write').addEventListener('click', () => openWrite());
@@ -163,4 +167,4 @@ setLang(getLang());
 requestAnimationFrame(tick);
 
 // Сынақ үшін: жергілікті мекенжайда ғана ашық.
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab: openTool, openTool, closeTool, selectText, runSubs, openStyle, openWrite, applyTpl, seek, time: () => T.scrub, video: () => v, splitHere, deletePiece, pieceAt, setLang, t, paint, hist, stepHist, commit, swap: (on) => { T.swapOk = on; T.standbyAt = -2; }, getBoxes: () => ovBoxes, thumbs: () => thumbs.filter(Boolean).length, TEMPLATES };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab: openTool, openTool, closeTool, selectText, runSubs, openStyle, openWrite, applyTpl, seek, time: () => T.scrub, video: () => v, splitHere, deletePiece, pieceAt, setLang, t, paint, hist, stepHist, commit, swap: (on) => { T.swapOk = on; T.standbyAt = -2; }, getBoxes: () => ovBoxes, thumbs: () => S.srcs.flatMap((x) => x.thumbs).filter(Boolean).length, addFile, shiftPiece, locate, TEMPLATES };

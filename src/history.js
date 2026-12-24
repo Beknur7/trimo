@@ -1,10 +1,10 @@
 // Артқа қайтару мен қайта жасау: күйдің көшірмелері.
 import { loadFont } from '../text.js';
 import { $, S } from './core.js';
-import { rebuild } from './editor.js';
+import { compose } from './clips.js';
+import { resegment } from './editor.js';
 import { v } from './play.js';
 import { clipDrag, selDrag } from './pieces.js';
-import { refreshUi } from './tools.js';
 
 // ---------- Артқа қайтару ----------
 // Әр әрекеттен кейін монтаждың күйі сақталады: кесінділер, бөлу белгілері, мәтіндер, субтитр.
@@ -16,6 +16,7 @@ function takeSnap() {
   const { lines, words, edited, timed, style } = S.subs;
   return {
     key: JSON.stringify({
+      segs: S.segs.map((g) => [g.src, g.in, g.out]),
       layer: S.layer, marks: S.marks, pauses: S.pauses, retakes: S.retakes, useRetakes: S.useRetakes, strength: S.strength,
       texts: S.texts, subs: { lines, words, edited, timed, style },
     }),
@@ -47,6 +48,9 @@ export function commit() {
 
 function applySnap(snap) {
   const d = JSON.parse(snap.key);
+  // Видеоның өзі тарихта сақталмайды, тек реті: қосылған видео жадта қала береді.
+  S.segs = d.segs.map(([src, a, b]) => ({ src, in: a, out: b, t0: 0 }));
+  compose();
   S.layer = d.layer;
   S.marks = d.marks;
   S.pauses = d.pauses;
@@ -65,8 +69,7 @@ function applySnap(snap) {
   if (S.tab === 'clip') S.tab = null;
   if (S.tab === 'sub' && !S.subs.lines.length && !S.subBusy) S.tab = 'text';
   for (const x of S.texts) loadFont(x.font).catch(() => {});
-  rebuild();
-  refreshUi();
+  resegment();
 }
 
 export function stepHist(dir) {

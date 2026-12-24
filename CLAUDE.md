@@ -8,15 +8,17 @@
 |---|---|
 | `app.js` | Кіру нүктесі. Барлық батырма мен қимылды байлайды (`addEventListener`), тілді қояды, `tick` циклін бастайды, жергілікті сынақ ілгегі `window.__trimo` |
 | `src/core.js` | Өлшемдер (`PPS`, `TL`, `Y_CLIP`, `Y_WAVE`, `Y_LANE`, `TLH`), күй `S` (монтаж) пен `T` (уақыт, айналдыру), экран элементтері (`tl`, `canvas`, `ov`), көмекшілер (`$`, `fmt`, `fmtSec`, `show`, `activeCuts`, `outDuration`). Басқа `src` файлын импорттамайды, солай қалсын |
-| `src/open.js` | Видеоны ашу: `openFile`, дыбысты оқу, пауза мен қайталауды табу |
+| `src/clips.js` | Клип моделі, экранға тимейді: `S.srcs` (ашылған видеолар) мен `S.segs` (таймлайндағы реті), `compose`, `locate` (таймлайн сәті → видео мен оның секунды), `addSource`, `movePiece`, `autoPauses`, `timelinePcm`, `runsFor` |
+| `src/open.js` | Видеоны ашу `openFile` мен редакторда тағы біреуін қосу `addFile`: дыбысты оқу, қайталауды табу |
 | `src/editor.js` | `startEditor`, қолмен кесу қабаты `paint`, `rebuild` (авто мен қолмен кесіндіні біріктіреді), `recut`, `toggleCut`, `refreshStats` |
-| `src/play.js` | `seek`, `pushSeek`, екі ойнатқыш `v`/`vb` (кесіндіден кідірмей өту), кадр циклі `tick`, «Қайтару» батырмасы |
+| `src/play.js` | `seek`, `pushSeek`, екі ойнатқыш `v`/`vb` (кесіндіден де, келесі клипке де кідірмей өту; `put` керек видеоны жүктейді), кадр циклі `tick`, «Қайтару» батырмасы |
 | `src/timeline.js` | Таймлайнды салу `draw`: сызғыш, видео жолағы, толқын, мәтін мен субтитр жолақтары; `layoutTimeline`, кадр суреттері, `laneAdd` (бос жолақтағы «+» жазуы) |
-| `src/pieces.js` | Бөліктер: `pieceAt`, `splitHere`, `deletePiece`, шетінен тарту (`#tl-clip`), мәтін жолағын тарту (`#tl-sel`), `onTimelineClick` |
+| `src/pieces.js` | Бөліктер: `pieceAt`, `splitHere`, `deletePiece`, `shiftPiece` (көршісімен орын ауыстыру), шетінен тарту (`#tl-clip`), мәтін жолағын тарту (`#tl-sel`), `onTimelineClick` |
 | `src/tools.js` | `refreshUi` (қай құрал, қай парақ ашық), `openTool`, `closeTool`, `addText`, стиль мен жазу парақтары |
 | `src/subtitles.js` | Авто субтитр: `runSubs`, жұмысшымен хабар алмасу, барысы, `fillSubPanel` |
 | `src/overlay.js` | Видео үстіндегі қабат: мәтінді салу, саусақпен жылжыту, үлкейту |
-| `src/export.js` | Сақтау: `openExport`, `runExport` (Mediabunny арқылы қайта жинау) |
+| `src/export.js` | Сақтау: `openExport`, `runExport` (Mediabunny арқылы қайта жинау, әр бөлік өз видеосынан) |
+| `src/audiofit.js` | Сақтауға: дыбыс бөлшегін кесіп, жобаның жиілігі мен арна санына келтіру `fitAudio` |
 | `src/history.js` | Артқа қайтару: `commit`, `commitSoon`, `stepHist`, `histReset` |
 | `src/shell.js` | Ашылу анимациясын жабу, қосымша етіп орнату, service worker тіркеу |
 | `detect.js`, `retake.js` | Пауза мен қайталауды табатын есеп (экранға тәуелсіз) |
@@ -24,6 +26,10 @@
 | `text.js` | Мәтінді салу `drawTexts`, шаблондар, қаріптер |
 | `i18n.js` | Қазақша, орысша, ағылшынша жазулар |
 | `sw.js` | Кэш. Жаңа файл қоссаң `SHELL` тізіміне жаз, `CACHE` нөмірін өсір |
+
+## Уақыт
+
+Кесінділер, белгілер, мәтін, субтитр, `T.scrub` бәрі таймлайн уақытымен жазылады. Видеоның өз секунды тек `S.segs` ішінде (`in`, `out`) тұрады; керек жерде `locate(t)` арқылы аударылады. `S.segs` өзгерсе `compose()`, сосын `resegment()` шақырылады.
 
 ## Ережелер
 
@@ -38,4 +44,5 @@
 
 - `node --expose-internals check.js <trimo бумасы>`: белгісіз атау, артық импорт, ерте қолдану.
 - `edit.mjs`, `touch.mjs`, `layout.mjs`, `studio.mjs` (Edge, `<мекенжай> <видео>`), `wklayout.mjs` (Safari қозғалтқышы, жасанды күй).
+- Екі видео: `clips.mjs`, `clipsubs.mjs` (Edge, `<мекенжай> <видео> <видео2>`; өлшемі мен дыбыс жиілігі басқа сынақ видеосы `shots/test-wide.mp4`), `wkclips.mjs` (Safari қозғалтқышы).
 - Кодты өшіргенде жанындағы жолдарды қара: бір рет `requestAnimationFrame(tick)` бірге өшіп, сайтта сызық жылжымай қалған.

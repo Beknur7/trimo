@@ -3,6 +3,7 @@ import { ALL_FORMATS, BlobSource, Input, VideoSampleSink } from '../vendor/media
 import { t } from '../i18n.js';
 import { DB_MIN, HOP } from '../detect.js';
 import { canvas, ctx, fmt, PPS, S, tl, TL, TLH, tlIn, Y_CLIP, Y_LANE, Y_WAVE } from './core.js';
+import { segEnd, srcOf } from './clips.js';
 import { placeSel } from './pieces.js';
 
 // ---------- Таймлайн ----------
@@ -42,39 +43,42 @@ export function layoutTimeline() {
   placeSel();
 }
 
-// Кадр суреттері: видеодан әр бірнеше секунд сайын бір кішкентай сурет аламыз.
-export let thumbs = [];
-let thumbStep = 2;
+// Кадр суреттері: әр видеодан бірнеше секунд сайын бір кішкентай сурет аламыз (src.thumbs).
+// Видео қосылғанда қайта шақырылады: бұрын алынған суреттер сақталады, тек жетпейтіні алынады.
 let thumbJob = null;
 export const stopThumbs = () => { thumbJob = null; };
 export async function buildThumbs() {
   const job = thumbJob = {};
-  thumbs = [];
   if (!S.canDecodeVideo) return;
-  thumbStep = Math.max((TL.thumb / PPS) * 2, S.duration / 60);
-  const n = Math.max(1, Math.ceil(S.duration / thumbStep));
-  let input;
-  try {
-    input = new Input({ source: new BlobSource(S.file), formats: ALL_FORMATS });
-    const vt = await input.getPrimaryVideoTrack();
-    const sink = new VideoSampleSink(vt);
-    for (let i = 0; i < n; i++) {
-      while (S.abort && thumbJob === job) await new Promise((r) => setTimeout(r, 400)); // сақтау жүріп жатса, кедергі жасамаймыз
-      if (thumbJob !== job) break;
-      const sample = await sink.getSample(Math.min(Math.max(0, S.duration - 0.05), i * thumbStep + 0.05));
-      if (!sample) continue;
-      const c = document.createElement('canvas');
-      c.width = c.height = 96;
-      sample.drawWithFit(c.getContext('2d'), { fit: 'cover' });
-      sample.close();
-      if (thumbJob !== job) break;
-      thumbs[i] = c;
-      await new Promise((r) => setTimeout(r, 0));
+  for (const src of [...S.srcs]) {
+    src.thumbStep = Math.max((TL.thumb / PPS) * 2, src.duration / 60);
+    const n = Math.max(1, Math.ceil(src.duration / src.thumbStep));
+    if (src.thumbNext >= n) continue;
+    let input;
+    try {
+      input = new Input({ source: new BlobSource(src.file), formats: ALL_FORMATS });
+      const vt = await input.getPrimaryVideoTrack();
+      const sink = new VideoSampleSink(vt);
+      for (let i = src.thumbNext; i < n; i++) {
+        while (S.abort && thumbJob === job) await new Promise((r) => setTimeout(r, 400)); // сақтау жүріп жатса, кедергі жасамаймыз
+        if (thumbJob !== job) return;
+        const sample = await sink.getSample(Math.min(Math.max(0, src.duration - 0.05), i * src.thumbStep + 0.05));
+        if (thumbJob !== job) { sample?.close(); return; }
+        if (sample) {
+          const c = document.createElement('canvas');
+          c.width = c.height = 96;
+          sample.drawWithFit(c.getContext('2d'), { fit: 'cover' });
+          sample.close();
+          src.thumbs[i] = c;
+        }
+        src.thumbNext = i + 1;
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      input?.dispose?.();
     }
-  } catch (e) {
-    console.error(e);
-  } finally {
-    input?.dispose?.();
   }
 }
 
@@ -163,14 +167,23 @@ export function draw() {
   ctx.clip();
   ctx.fillStyle = C.stage;
   ctx.fillRect(x0, Y_CLIP, x1 - x0, TL.thumb);
-  if (thumbs.length) {
-    const k0 = Math.max(0, Math.floor((sx - padW) / TL.thumb));
-    for (let k = k0; ; k++) {
-      const xa = k * TL.thumb + padW - sx;
-      if (xa >= x1) break;
-      const th = thumbs[Math.floor(((k + 0.5) * TL.thumb) / PPS / thumbStep)];
-      if (th) ctx.drawImage(th, xa, Y_CLIP, TL.thumb, TL.thumb);
+  // Әр клиптің кадрлары өз басынан басталады, сондықтан бөлікті көшіргенде суреті бірге көшеді.
+  for (const g of S.segs) {
+    const ga = t2x(g.t0), gb = t2x(segEnd(g));
+    if (gb <= 0 || ga >= w) continue;
+    const th = srcOf(g.src).thumbs;
+    const step = srcOf(g.src).thumbStep || 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ga, Y_CLIP, gb - ga, TL.thumb);
+    ctx.clip();
+    for (let k = Math.max(0, Math.floor(-ga / TL.thumb)); ; k++) {
+      const xa = ga + k * TL.thumb;
+      if (xa >= Math.min(gb, w)) break;
+      const im = th[Math.floor((g.in + ((k + 0.5) * TL.thumb) / PPS) / step)];
+      if (im) ctx.drawImage(im, xa, Y_CLIP, TL.thumb, TL.thumb);
     }
+    ctx.restore();
   }
   ctx.fillStyle = C.surface;
   ctx.fillRect(x0, Y_WAVE, x1 - x0, TL.wave);
@@ -218,7 +231,7 @@ export function draw() {
   }
   // Бөлу белгілері: кадр таспасындағы жіңішке саңылау.
   ctx.fillStyle = C.bg;
-  for (const m of S.marks) {
+  for (const m of [...S.marks, ...S.segs.slice(1).map((g) => g.t0)]) {
     const x = t2x(m);
     if (x > x0 && x < x1) ctx.fillRect(x - 1, Y_CLIP, 2, clipH);
   }

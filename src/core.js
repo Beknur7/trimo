@@ -13,7 +13,8 @@ export const TLH = Y_LANE + TL.lane * 2 + 4; // 136 px, styles.css-тегі .tlw
 export const FADE = 0.004; // кескен жерде шертпе болмас үшін дыбысты 4 мс-те өшіріп-қосамыз
 
 export const S = {
-  file: null, url: null, name: '',
+  srcs: [], segs: [], // ашылған видеолар мен олардың таймлайндағы реті (clips.js)
+  name: '', canDecodeVideo: false,
   duration: 0, width: 0, height: 0,
   db: null, levels: null,
   cuts: [], pauses: [], retakes: [], useRetakes: true, strength: 0.5,
@@ -22,7 +23,7 @@ export const S = {
   layer: [], marks: [], piece: null, // қолмен жасалған өзгерістер қабаты, бөлу белгілері, таңдалған бөлік
   tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'text', 'sub'
   sheet: null, // астыдан шыққан парақ: null, 'style', 'write'
-  pcm: null, subBusy: false, subJob: null, subSel: null,
+  subBusy: false, subJob: null, subSel: null,
   subs: {
     lines: [], words: null, edited: false,
     style: { font: 'jostkz', size: 0.063, color: '#FFFFFF', style: 'shadow', track: -0.035, edge: true, upper: false, bg: null, tpl: 'top', x: 0.5, y: 0.724 },
@@ -48,6 +49,16 @@ export const canvas = $('tlc');
 export const ctx = canvas.getContext('2d');
 
 // ---------- көмекші ----------
+
+// Редактордағы қысқа хабар: бірнеше секундтан кейін өзі кетеді.
+let toastT = 0;
+export function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { el.hidden = true; }, 4500);
+}
 
 export function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('is-on', s.id === id);

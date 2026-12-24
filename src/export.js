@@ -8,6 +8,8 @@ import {
   QUALITY_HIGH, VideoSampleSink,
 } from '../vendor/mediabunny.min.js';
 import { $, activeCuts, even, FADE, fail, fmt, fmtSize, outDuration, S, show } from './core.js';
+import { fitAudio } from './audiofit.js';
+import { runsFor } from './clips.js';
 import { setBar, UserError } from './open.js';
 import { v } from './play.js';
 import { subItems } from './subtitles.js';
@@ -77,7 +79,7 @@ export async function runExport() {
   try {
     const texts = [...subItems(), ...S.texts.filter((x) => x.text.trim())];
     await Promise.allSettled(texts.map((x) => loadFont(x.font)));
-    const { blob, audioCodec } = await exportVideo(S.file, kept, S.outSize, S.abort.signal, (p) => setBar('ex', p), texts);
+    const { blob, audioCodec } = await exportVideo(runsFor(kept), S.outSize, S.abort.signal, (p) => setBar('ex', p), texts);
     if (S.resultUrl) URL.revokeObjectURL(S.resultUrl);
     S.resultUrl = URL.createObjectURL(blob);
     const base = S.name.replace(/\.[^.]+$/, '') || 'video';
@@ -116,19 +118,23 @@ function abortError() {
   return new DOMException(t('stopped'), 'AbortError');
 }
 
-// Қалған бөліктерді бір өткенде оқып, жаңа MP4-ке жазады.
-async function exportVideo(file, kept, size, signal, onProgress, texts = []) {
-  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+// Қалатын бөліктерді ретімен оқып, жаңа MP4-ке жазады. Әр бөлік өз видеосынан алынады (runsFor).
+async function exportVideo(runs, size, signal, onProgress, texts = []) {
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
+  const inputs = new Map();
+  const tracks = async (src) => {
+    if (!inputs.has(src.id)) {
+      const input = new Input({ source: new BlobSource(src.file), formats: ALL_FORMATS });
+      inputs.set(src.id, { input, vt: await input.getPrimaryVideoTrack(), at: await input.getPrimaryAudioTrack() });
+    }
+    return inputs.get(src.id);
+  };
   let started = false;
   try {
-    const vt = await input.getPrimaryVideoTrack();
-    const at = await input.getPrimaryAudioTrack();
-    const total = kept.reduce((a, s) => a + s.end - s.start, 0);
-
-    // Әр бөліктің жаңа видеодағы басталу уақыты.
-    let acc = 0;
-    const segs = kept.map((s) => { const o = { ...s, out: acc }; acc += s.end - s.start; return o; });
+    const last = runs[runs.length - 1];
+    const total = last.o + last.end - last.in;
+    // Дыбыстың пішіні бірінші видеодан алынады, қалғандары соған келтіріледі.
+    const sr = S.srcs[0].sampleRate, ch = S.srcs[0].channels;
 
     const cv = 'OffscreenCanvas' in window ? new OffscreenCanvas(size.w, size.h) : Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
     const g = cv.getContext('2d', { alpha: false });
@@ -142,41 +148,51 @@ async function exportVideo(file, kept, size, signal, onProgress, texts = []) {
     output.addVideoTrack(videoSource);
 
     let audioSource = null;
-    let aCodec = null;
-    if (at) {
-      aCodec = await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: at.numberOfChannels, sampleRate: at.sampleRate, quality: QUALITY_HIGH });
-      if (aCodec) {
-        audioSource = new AudioSampleSource({ codec: aCodec, quality: QUALITY_HIGH });
-        output.addAudioTrack(audioSource);
-      }
+    const aCodec = await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: ch, sampleRate: sr, quality: QUALITY_HIGH });
+    if (aCodec) {
+      audioSource = new AudioSampleSource({ codec: aCodec, quality: QUALITY_HIGH });
+      output.addAudioTrack(audioSource);
     }
 
     await output.start();
     started = true;
 
+    // Бір видеоның қатар тұрған бөліктері бір өткенде оқылады: арасы жақын болса, қайта іздегеннен жылдам.
+    const groups = [];
+    for (const r of runs) {
+      const q = groups[groups.length - 1];
+      const p = q && q[q.length - 1];
+      if (p && p.src === r.src && r.in >= p.end - 1e-3 && r.in - p.end < 4) q.push(r); else groups.push([r]);
+    }
+
     const videoJob = (async () => {
-      const sink = new VideoSampleSink(vt);
-      let si = 0;
       let lastUi = 0;
-      for await (const sample of sink.samples()) {
-        if (signal.aborted) { sample.close(); throw abortError(); }
-        const ts = sample.timestamp;
-        while (si < segs.length && ts >= segs[si].end) si++;
-        if (si >= segs.length) { sample.close(); break; }
-        const seg = segs[si];
-        if (ts >= seg.start) {
+      let outEnd = 0;
+      for (const grp of groups) {
+        const { vt } = await tracks(grp[0].src);
+        const sink = new VideoSampleSink(vt);
+        let si = 0;
+        for await (const sample of sink.samples(grp[0].in, grp[grp.length - 1].end)) {
+          if (signal.aborted) { sample.close(); throw abortError(); }
+          const ts = sample.timestamp;
+          const te = ts + (sample.duration || 1 / 30);
+          while (si < grp.length && ts >= grp[si].end) si++;
+          if (si >= grp.length) { sample.close(); break; }
+          const run = grp[si];
+          // Бөліктің басында тұрған кадр сәл ертерек басталуы мүмкін: оны бөліктің басынан көрсетеміз.
+          const from = Math.max(ts, run.in);
+          const outTs = Math.max(outEnd, run.o + (from - run.in));
+          const dur = Math.min(te, run.end) - from - (outTs - (run.o + from - run.in));
+          if (te <= run.in + 1e-4 || dur < 1e-3) { sample.close(); continue; }
           g.fillStyle = '#000';
           g.fillRect(0, 0, size.w, size.h);
           sample.drawWithFit(g, { fit: 'contain' });
-          if (texts.length) drawTexts(g, size.w, size.h, texts, ts);
-          const dur = Math.max(0.001, Math.min(sample.duration || 1 / 30, seg.end - ts));
-          const outTs = seg.out + (ts - seg.start);
+          if (texts.length) drawTexts(g, size.w, size.h, texts, run.tl + (from - run.in));
           sample.close();
           await videoSource.add(outTs, dur);
+          outEnd = outTs + dur;
           const now = performance.now();
           if (now - lastUi > 150) { lastUi = now; onProgress(Math.min(0.99, outTs / total)); }
-        } else {
-          sample.close();
         }
       }
       videoSource.close();
@@ -184,45 +200,39 @@ async function exportVideo(file, kept, size, signal, onProgress, texts = []) {
 
     const audioJob = (async () => {
       if (!audioSource) return;
-      const sink = new AudioSampleSink(at);
       let outFrames = 0;
-      let si = 0;
-      for await (const sample of sink.samples()) {
-        if (signal.aborted) { sample.close(); throw abortError(); }
-        const sr = sample.sampleRate;
-        const ch = sample.numberOfChannels;
-        const n = sample.numberOfFrames;
-        const t0 = sample.timestamp;
-        const t1 = t0 + n / sr;
-        while (si < segs.length && t0 >= segs[si].end) si++;
-        if (si >= segs.length) { sample.close(); break; }
-        // Бір дыбыс бөлшегі екі бөлікке түсуі мүмкін, сондықтан бәрін қарап шығамыз.
-        for (let k = si; k < segs.length && segs[k].start < t1; k++) {
-          const seg = segs[k];
-          const f0 = Math.max(0, Math.round((seg.start - t0) * sr));
-          const f1 = Math.min(n, Math.round((seg.end - t0) * sr));
-          const len = f1 - f0;
-          if (len <= 0) continue;
-          const data = new Float32Array(len * ch);
-          for (let c = 0; c < ch; c++) {
-            sample.copyTo(data.subarray(c * len, (c + 1) * len), { planeIndex: c, format: 'f32-planar', frameOffset: f0, frameCount: len });
-          }
+      const emit = async (data, len) => {
+        if (len <= 0) return;
+        const out = new AudioSample({ data, format: 'f32-planar', numberOfChannels: ch, sampleRate: sr, timestamp: outFrames / sr });
+        outFrames += len;
+        await audioSource.add(out);
+        out.close();
+      };
+      for (let ri = 0; ri < runs.length; ri++) {
+        const run = runs[ri];
+        const { at } = await tracks(run.src);
+        const stop = Math.round((run.o + run.end - run.in) * sr); // осы бөлік біткенде жаңа видеода неше дыбыс үлгісі болуы керек
+        const begin = outFrames;
+        const fadeIn = ri > 0 || run.in > 0.001;
+        const fadeOut = ri < runs.length - 1 || run.end < run.src.duration - 0.001;
+        for await (const sample of new AudioSampleSink(at).samples(run.in, run.end)) {
+          if (signal.aborted) { sample.close(); throw abortError(); }
+          const data = fitAudio(sample, run, sr, ch, stop - outFrames);
+          sample.close();
+          if (!data) continue;
+          const len = data.length / ch;
           // Кескен жердің екі шетінде дыбысты жұмсартамыз.
-          const fadeIn = seg.start > 0.001;
-          const fadeOut = seg.end < S.duration - 0.001;
           for (let i = 0; i < len; i++) {
-            const t = t0 + (f0 + i) / sr;
+            const a = (outFrames - begin + i) / sr, b = (stop - outFrames - i) / sr;
             let gain = 1;
-            if (fadeIn && t - seg.start < FADE) gain = Math.max(0, (t - seg.start) / FADE);
-            if (fadeOut && seg.end - t < FADE) gain = Math.min(gain, Math.max(0, (seg.end - t) / FADE));
+            if (fadeIn && a < FADE) gain = Math.max(0, a / FADE);
+            if (fadeOut && b < FADE) gain = Math.min(gain, Math.max(0, b / FADE));
             if (gain < 1) for (let c = 0; c < ch; c++) data[c * len + i] *= gain;
           }
-          const out = new AudioSample({ data, format: 'f32-planar', numberOfChannels: ch, sampleRate: sr, timestamp: outFrames / sr });
-          outFrames += len;
-          await audioSource.add(out);
-          out.close();
+          await emit(data, len);
         }
-        sample.close();
+        // Дыбыс видеодан қысқа болса, қалғанын тыныштықпен толтырамыз: әйтпесе келесі бөліктің дыбысы ерте шығады.
+        await emit(new Float32Array((stop - outFrames) * ch), stop - outFrames);
       }
       audioSource.close();
     })();
@@ -238,6 +248,6 @@ async function exportVideo(file, kept, size, signal, onProgress, texts = []) {
     if (started) await output.cancel().catch(() => {});
     throw e;
   } finally {
-    input.dispose?.();
+    for (const x of inputs.values()) x.input.dispose?.();
   }
 }

@@ -1,8 +1,8 @@
 // Редактордың өзегі: бастау, кесінділерді есептеу (paint, rebuild), санақ, батырмалардың күйі.
-import { findCuts } from '../detect.js';
 import { t } from '../i18n.js';
 import { $, activeCuts, fmt, fmtSec, outDuration, S, show, T, tl } from './core.js';
-import { setPlaying, v, vb } from './play.js';
+import { autoPauses } from './clips.js';
+import { pushSeek, resetPlayers, setPlaying } from './play.js';
 import { buildThumbs, layoutTimeline, readColors } from './timeline.js';
 import { pieceAt } from './pieces.js';
 import { refreshUi } from './tools.js';
@@ -16,9 +16,9 @@ export function startEditor() {
   S.layer = [];
   S.marks = [];
   S.piece = null;
-  for (const el of [v, vb]) { el.src = S.url; el.load(); }
   T.primed = false;
-  T.standbyAt = -2;
+  T.scrub = 0;
+  resetPlayers();
   S.strength = Number($('strength').value) / 100;
   S.useRetakes = true;
   $('retakes').checked = true;
@@ -47,8 +47,20 @@ export function startEditor() {
   histReset();
 }
 
+// Таймлайнның құрамы өзгергеннен кейін (видео қосылды, бөлік көшті, артқа қайтарылды) бәрін соған келтіреді.
+export function resegment() {
+  S.piece = null;
+  T.scrub = Math.min(T.scrub, S.duration);
+  T.standbyAt = -2;
+  T.lastProg = -1;
+  layoutTimeline();
+  rebuild();
+  pushSeek();
+  refreshUi();
+}
+
 export function recut() {
-  S.pauses = findCuts(S.db, S.duration, S.strength, S.levels).map((c) => ({ ...c, kind: 'pause', on: true }));
+  S.pauses = autoPauses();
   rebuild();
 }
 

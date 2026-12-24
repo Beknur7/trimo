@@ -6,7 +6,7 @@ import {
 import { makeLines } from '../subs.js';
 import { $, outDuration, S, T } from './core.js';
 import { v } from './play.js';
-import { placeClip, placeSel, selItem } from './pieces.js';
+import { neighbour, placeClip, placeSel, selItem } from './pieces.js';
 import { fillSubPanel } from './subtitles.js';
 
 // ---------- Құралдар ----------
@@ -25,12 +25,15 @@ export function refreshUi() {
   $('dock').hidden = !!S.tab;
   $('p-cut').hidden = S.tab !== 'cut';
   $('p-clip').hidden = S.tab !== 'clip';
+  $('tl-add').hidden = S.tab === 'clip'; // бөлік таңдалғанда оң жақ тұтқаны жаппасын
   $('p-text').hidden = S.tab !== 'text' && S.tab !== 'sub';
   $('sh-style').hidden = S.sheet !== 'style';
   $('sh-write').hidden = S.sheet !== 'write';
   fillSubPanel();
   if (S.tab === 'clip' && S.piece) {
     $('cl-del').disabled = outDuration() - (S.piece.end - S.piece.start) < 0.1; // соңғы қалған бөлікті өшіртпейміз
+    $('cl-left').disabled = !neighbour(S.piece, -1);
+    $('cl-right').disabled = !neighbour(S.piece, 1);
   }
   if (S.sheet === 'style') fillStyle();
   if (S.sheet === 'write') fillWrite();

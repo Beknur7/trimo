@@ -54,6 +54,9 @@ const D = {
     'hard': 'Қатаң',
 
     'clip.del': 'Өшіру',
+    'clip.left': 'Солға',
+    'clip.right': 'Оңға',
+    'clip.add': 'Видео қосу',
     'tl.text': 'Мәтін қосу',
 
     'tx.add': 'Қосу',
@@ -189,6 +192,9 @@ const D = {
     'hard': 'Жёстко',
 
     'clip.del': 'Удалить',
+    'clip.left': 'Влево',
+    'clip.right': 'Вправо',
+    'clip.add': 'Добавить видео',
     'tl.text': 'Добавить текст',
 
     'tx.add': 'Добавить',
@@ -324,6 +330,9 @@ const D = {
     'hard': 'Tight',
 
     'clip.del': 'Delete',
+    'clip.left': 'Left',
+    'clip.right': 'Right',
+    'clip.add': 'Add video',
     'tl.text': 'Add text',
 
     'tx.add': 'Add',
