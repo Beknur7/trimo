@@ -1,5 +1,6 @@
-// Таймлайндағы ақ жақтау: таңдалған мәтінді, субтитр жолын не дыбыс жолын жылжыту, шетінен тартып ұзарту.
-import { $, PPS, S, TL, Y_LANE } from './core.js';
+// Таймлайндағы ақ жақтау: таңдалған мәтінді, субтитр жолын, фотоны не дыбыс жолын жылжыту, шетінен тартып ұзарту.
+import { $, lanes, PPS, S, TL, Y_LANE } from './core.js';
+import { selPic } from './pics.js';
 import { v } from './play.js';
 import { selTrack } from './sound.js';
 import { padW } from './timeline.js';
@@ -8,13 +9,13 @@ import { clamp, selText } from './tools.js';
 // ---------- Таңдалған жолақ ----------
 
 const selEl = $('tl-sel');
-const LANE = { text: 0, sub: 1, track: 2 }; // қай құрал қай жолақта
 export let selDrag = null;
 
 export function selItem() {
   if (S.tab === 'text') return selText();
   if (S.tab === 'sub') return S.subs.lines.find((l) => l.id === S.subSel) || null;
   if (S.tab === 'track') return selTrack();
+  if (S.tab === 'pic') return selPic();
   return null;
 }
 
@@ -24,7 +25,7 @@ export function placeSel() {
   if (!it) return;
   selEl.style.left = (padW + it.start * PPS) + 'px';
   selEl.style.width = Math.max(8, (it.end - it.start) * PPS) + 'px';
-  selEl.style.top = (Y_LANE + LANE[S.tab] * TL.lane) + 'px';
+  selEl.style.top = (Y_LANE + lanes().indexOf(S.tab) * TL.lane) + 'px'; // құралдың аты мен жолақтың аты бірдей
 }
 
 selEl.addEventListener('pointerdown', (e) => {

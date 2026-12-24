@@ -33,6 +33,8 @@ export function startEditor() {
   S.look = lookOff();
   S.sound = soundOff();
   S.trackSel = null;
+  S.pics = [];
+  S.picSel = null;
   $('editor').classList.remove('is-full');
   stopSubs();
   S.subs.lines = [];

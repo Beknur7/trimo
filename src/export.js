@@ -11,6 +11,7 @@ import { $, activeCuts, even, fail, fmt, fmtSize, outDuration, S, show } from '.
 import { writeAudio } from './exportaudio.js';
 import { runsFor } from './clips.js';
 import { makeLookPass } from './look.js';
+import { drawPics } from './pics.js';
 import { setBar, UserError } from './open.js';
 import { drawShade } from './shade.js';
 import { v } from './play.js';
@@ -192,6 +193,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           g.fillRect(0, 0, size.w, size.h);
           sample.drawWithFit(g, { fit: 'contain' });
           if (lookPass) lookPass(g, cv);
+          if (S.pics.length) drawPics(g, size.w, size.h, run.tl + (from - run.in));
           drawShade(g, size.w, size.h);
           if (texts.length) drawTexts(g, size.w, size.h, texts, run.tl + (from - run.in));
           sample.close();

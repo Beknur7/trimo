@@ -28,7 +28,7 @@ export function styleTarget() { return S.tab === 'sub' ? (S.subs.lines.length ? 
 export function refreshUi() {
   if (S.sheet === 'style' && !styleTarget()) S.sheet = null;
   if (S.sheet === 'write' && !selItem()) S.sheet = null;
-  if (S.tab === 'track' && !selItem()) { S.tab = null; S.sheet = null; }
+  if ((S.tab === 'track' || S.tab === 'pic') && !selItem()) { S.tab = null; S.sheet = null; }
   $('dock').hidden = !!S.tab;
   $('p-cut').hidden = S.tab !== 'cut';
   $('p-clip').hidden = S.tab !== 'clip';
@@ -37,6 +37,7 @@ export function refreshUi() {
   $('p-layer').hidden = S.tab !== 'layer';
   $('p-sound').hidden = S.tab !== 'sound';
   $('p-track').hidden = S.tab !== 'track';
+  $('p-pic').hidden = S.tab !== 'pic';
   $('sh-snd').hidden = S.sheet !== 'snd';
   if (S.sheet === 'snd') fillSounds(); else stopDemo();
   $('sh-mix').hidden = S.sheet !== 'mix';
@@ -84,6 +85,7 @@ export function dropSel() {
   if (S.tab !== 'clip' && !selItem()) return false;
   S.sel = null;
   S.trackSel = null;
+  S.picSel = null;
   closeTool();
   return true;
 }

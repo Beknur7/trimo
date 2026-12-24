@@ -1,5 +1,5 @@
 // Бөліктер: бөлу, өшіру, шетінен тарту, таймлайнды басу (таңдалған жолақтың жақтауы selbar.js-те).
-import { $, activeCuts, cutAt, fmtSec, PPS, S, T, tl, TL, Y_CLIP, Y_LANE } from './core.js';
+import { $, activeCuts, cutAt, fmtSec, lanes, PPS, S, T, tl, TL, Y_CLIP, Y_LANE } from './core.js';
 import { movePiece } from './clips.js';
 import { justDragged } from './dragpiece.js';
 import { paint, rebuild, resegment } from './editor.js';
@@ -189,8 +189,8 @@ export function onTimelineClick(e) {
   const slack = 7 / PPS;
   v.pause();
   if (y >= Y_LANE - 2) {
-    const kind = y < Y_LANE + TL.lane ? 'text' : y < Y_LANE + 2 * TL.lane ? 'sub' : 'track';
-    const list = kind === 'track' ? S.sound.tracks : kind === 'sub' ? S.subs.lines : S.texts;
+    const kind = lanes()[Math.max(0, Math.floor((y - Y_LANE) / TL.lane))] || 'none';
+    const list = { text: S.texts, sub: S.subs.lines, pic: S.pics, track: S.sound.tracks }[kind] || [];
     const add = laneAdd[kind];
     const lx = e.clientX - r.left;
     if (add && lx >= add.x - 4 && lx <= add.x + add.w) {
@@ -205,6 +205,7 @@ export function onTimelineClick(e) {
       S.piece = null;
       S.sheet = null;
       if (kind === 'track') { S.trackSel = it.id; S.tab = 'track'; }
+      else if (kind === 'pic') { S.picSel = it.id; S.tab = 'pic'; }
       else if (kind === 'sub') { S.subSel = it.id; S.tab = 'sub'; }
       else { S.sel = it.id; S.tab = 'text'; }
       refreshUi();

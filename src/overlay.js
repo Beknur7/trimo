@@ -1,8 +1,9 @@
-// Видео үстіндегі қабат: мәтінді салу, саусақпен жылжыту мен үлкейту.
+// Видео үстіндегі қабат: фото, градиент, мәтінді салу; мәтін мен фотоны саусақпен жылжыту, үлкейту.
 import { drawTexts, SIZE_MAX, SIZE_MIN } from '../text.js';
 import { $, og, ov, S, T } from './core.js';
 import { fitPlayers, togglePlay, v } from './play.js';
-import { clamp, dropSel, fillStyle, openTool, openWrite, selectText, styleTarget } from './tools.js';
+import { drawPics, PIC_MAX, PIC_MIN, selPic } from './pics.js';
+import { clamp, dropSel, fillStyle, openTool, openWrite, refreshUi, selectText, styleTarget } from './tools.js';
 import { drawShade } from './shade.js';
 import { drawLook } from './look.js';
 import { allItems } from './subtitles.js';
@@ -10,6 +11,7 @@ import { allItems } from './subtitles.js';
 // ---------- Видео үстіндегі қабат: мәтінді көрсетеді, саусақпен жылжытуға, үлкейтуге береді ----------
 
 export let ovBoxes = [];
+let picBoxes = [];
 let ovRect = { ox: 0, oy: 0, k: 1 };
 let drag = null;
 let pinch = null;
@@ -17,7 +19,13 @@ const touches = new Map();
 let tapDown = false;
 let snapX = false;
 
+// Қазір өлшемі өзгеретін нәрсе: таңдалған фото (ені) не мәтін (қарпінің өлшемі).
+const sizer = () => (S.tab === 'pic'
+  ? { item: selPic(), key: 'w', min: PIC_MIN, max: PIC_MAX }
+  : { item: styleTarget(), key: 'size', min: SIZE_MIN, max: SIZE_MAX });
+
 function selBox() {
+  if (S.tab === 'pic') return picBoxes.find((x) => x.pid === S.picSel) || null;
   if (S.tab === 'sub') return ovBoxes.find((x) => typeof x.id === 'string') || null;
   if (S.tab === 'text') return ovBoxes.find((x) => x.id === S.sel) || null;
   return null;
@@ -45,6 +53,7 @@ export function drawOverlay() {
   og.beginPath();
   og.rect(0, 0, S.width, S.height);
   og.clip();
+  picBoxes = drawPics(og, S.width, S.height, T.scrub);
   drawShade(og, S.width, S.height);
   ovBoxes = drawTexts(og, S.width, S.height, items, T.scrub);
   og.restore();
@@ -87,23 +96,23 @@ ov.addEventListener('pointerdown', (e) => {
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   // Екі саусақ: таңдалған мәтінді шымшып үлкейту.
   if (touches.size === 2) {
-    const item = styleTarget();
+    const z = sizer();
     drag = null;
     tapDown = false;
-    if (item) pinch = { item, d: Math.max(1, touchDist()), size: item.size };
+    if (z.item) pinch = { ...z, d: Math.max(1, touchDist()), size: z.item[z.key] };
     return;
   }
   const p = ovPoint(e);
   const k = ovRect.k;
   try { ov.setPointerCapture(e.pointerId); } catch { /* міндетті емес */ }
   const sb = selBox();
-  const target = styleTarget();
-  if (sb && target) {
+  const z = sizer();
+  if (sb && z.item) {
     const pad = 5 / k;
     if (Math.hypot(p.x - (sb.x + sb.w + pad), p.y - (sb.y + sb.h + pad)) < 22 / k) {
       v.pause();
-      const cx = target.x * S.width, cy = target.y * S.height;
-      drag = { mode: 'size', item: target, size: target.size, cx, cy, d0: Math.max(1, Math.hypot(p.x - cx, p.y - cy)), moved: true };
+      const cx = z.item.x * S.width, cy = z.item.y * S.height;
+      drag = { mode: 'size', ...z, size: z.item[z.key], cx, cy, d0: Math.max(1, Math.hypot(p.x - cx, p.y - cy)), moved: true };
       return;
     }
   }
@@ -111,7 +120,22 @@ ov.addEventListener('pointerdown', (e) => {
   const hit = [...ovBoxes].reverse().find((b) => p.x >= b.x - slack && p.x <= b.x + b.w + slack && p.y >= b.y - slack && p.y <= b.y + b.h + slack);
   const isSub = hit && typeof hit.id === 'string';
   const item = isSub ? S.subs.style : hit && S.texts.find((x) => x.id === hit.id);
-  if (!item) { tapDown = true; return; }
+  if (!item) {
+    // Мәтінге тимесе, астындағы фотоны іздейміз.
+    const pb = [...picBoxes].reverse().find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+    const pic = pb && S.pics.find((x) => x.id === pb.pid);
+    if (!pic) { tapDown = true; return; }
+    v.pause();
+    drag = { mode: 'move', free: true, item: pic, dx: p.x - pic.x * S.width, dy: p.y - pic.y * S.height, sx: e.clientX, sy: e.clientY, moved: false, wasSel: false };
+    if (S.tab !== 'pic' || S.picSel !== pic.id) {
+      S.picSel = pic.id;
+      S.tab = 'pic';
+      S.sheet = null;
+      S.piece = null;
+      refreshUi();
+    }
+    return;
+  }
   v.pause();
   const wasSel = isSub ? S.tab === 'sub' : S.tab === 'text' && S.sel === item.id;
   drag = { mode: 'move', id: hit.id, item, dx: p.x - item.x * S.width, dy: p.y - item.y * S.height, sx: e.clientX, sy: e.clientY, moved: false, wasSel };
@@ -121,7 +145,7 @@ ov.addEventListener('pointerdown', (e) => {
 ov.addEventListener('pointermove', (e) => {
   if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && touches.size === 2) {
-    pinch.item.size = clamp(pinch.size * (touchDist() / pinch.d), SIZE_MIN, SIZE_MAX);
+    pinch.item[pinch.key] = clamp(pinch.size * (touchDist() / pinch.d), pinch.min, pinch.max);
     return;
   }
   if (!drag) return;
@@ -129,15 +153,16 @@ ov.addEventListener('pointermove', (e) => {
   const item = drag.item;
   if (drag.mode === 'size') {
     const d = Math.hypot(p.x - drag.cx, p.y - drag.cy);
-    item.size = clamp(drag.size * (d / drag.d0), SIZE_MIN, SIZE_MAX);
+    item[drag.key] = clamp(drag.size * (d / drag.d0), drag.min, drag.max);
     return;
   }
   if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
   drag.moved = true;
   // Мәтін кадрдан шығып кетпесін.
   const box = ovBoxes.find((b) => b.id === drag.id);
-  const hw = box ? Math.min(0.5, box.w / 2 / S.width) : 0.04;
-  const hh = box ? Math.min(0.5, box.h / 2 / S.height) : 0.04;
+  // Фото кадрдан жартылай шыға алады: тек ортасы ішінде қалады.
+  const hw = drag.free ? 0 : box ? Math.min(0.5, box.w / 2 / S.width) : 0.04;
+  const hh = drag.free ? 0 : box ? Math.min(0.5, box.h / 2 / S.height) : 0.04;
   let x = clamp((p.x - drag.dx) / S.width, hw, 1 - hw);
   snapX = Math.abs(x - 0.5) < 0.025;
   if (snapX) x = 0.5;

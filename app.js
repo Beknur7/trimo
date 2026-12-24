@@ -20,6 +20,7 @@ import {
 } from './src/tools.js';
 import { clearSubs, removeLine, runSubs, stepSub, stopSubs } from './src/subtitles.js';
 import { buildShadeUi } from './src/shade.js';
+import { addPicFile, copyPic, nextShape, removePic } from './src/pics.js';
 import { buildLookUi, openLook } from './src/lookui.js';
 import { startTour } from './src/tour.js';
 import { ovBoxes } from './src/overlay.js';
@@ -140,6 +141,15 @@ buildShadeUi();
 $('tab-layer').addEventListener('click', () => openTool('layer'));
 $('ly-shade').addEventListener('click', () => { S.sheet = 'shade'; refreshUi(); });
 $('sd-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
+$('pic-file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  v.pause();
+  if (await addPicFile(f)) { refreshUi(); commit(); }
+});
+$('pc-shape').addEventListener('click', () => { nextShape(); commit(); });
+$('pc-copy').addEventListener('click', () => { copyPic(); refreshUi(); commit(); });
+$('pc-del').addEventListener('click', () => { removePic(); refreshUi(); commit(); });
 // Фильтр: түс пресеттері мен баптау.
 buildLookUi();
 $('tab-look').addEventListener('click', () => { closeTool(); S.sheet = 'look'; openLook(); refreshUi(); });

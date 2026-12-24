@@ -1,7 +1,7 @@
 // Таймлайнды салу: сызғыш, видео жолағы (кадрлары thumbs.js-тен), дыбыс толқыны, мәтін, субтитр және дыбыс жолақтары.
 import { t } from '../i18n.js';
 import { DB_MIN, HOP } from '../detect.js';
-import { canvas, ctx, fmt, PPS, S, tl, TL, tlh, tlIn, Y_CLIP, Y_LANE, Y_WAVE } from './core.js';
+import { canvas, ctx, fmt, lanes, PPS, S, tl, TL, tlh, tlIn, Y_CLIP, Y_LANE, Y_WAVE } from './core.js';
 import { segEnd, srcOf } from './clips.js';
 import { placeSel } from './selbar.js';
 import { trackName } from './sound.js';
@@ -32,7 +32,7 @@ function stripes(color) {
 
 export function readColors() {
   const cs = getComputedStyle(document.documentElement);
-  for (const k of ['bg', 'surface', 'raise', 'stage', 'ink', 'ink2', 'ink3', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink', 'snd', 'snd-ink', 'sfx', 'sfx-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
+  for (const k of ['bg', 'surface', 'raise', 'stage', 'ink', 'ink2', 'ink3', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink', 'snd', 'snd-ink', 'sfx', 'sfx-ink', 'pic', 'pic-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
   hatch = stripes(C.accent);
   hatch2 = stripes(C.retake);
 }
@@ -124,8 +124,33 @@ export function draw() {
   });
 
   // Дыбыс жолағы: музыка тұтас жолақ болып, эффектілер оның үстінен шағын белгі болып салынады.
+  // Фото жолағы.
+  if (S.pics.length) {
+    const y = Y_LANE + lanes().indexOf('pic') * TL.lane + 1;
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = C.line;
+    rr(x0, y, x1 - x0, bh, 5);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    for (const it of S.pics) {
+      const a = t2x(it.start), b = t2x(it.end);
+      if (b <= 0 || a >= w) continue;
+      const on = it.id === S.picSel && S.tab === 'pic';
+      const bw = Math.max(8, b - a);
+      ctx.fillStyle = on ? C['accent-soft'] : C.pic;
+      rr(a, y, bw, bh, 5);
+      ctx.fill();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(a + 4, y, Math.max(0, bw - 8), bh);
+      ctx.clip();
+      ctx.fillStyle = on ? C.ink : C['pic-ink'];
+      ctx.fillText('▣ ' + (it.name || t('pic')), Math.max(a, 0) + 7, y + bh / 2 + 0.5);
+      ctx.restore();
+    }
+  }
   if (S.sound.tracks.length) {
-    const y = Y_LANE + 2 * TL.lane + 1;
+    const y = Y_LANE + lanes().indexOf('track') * TL.lane + 1;
     ctx.globalAlpha = 0.4;
     ctx.fillStyle = C.line;
     rr(x0, y, x1 - x0, bh, 5);
