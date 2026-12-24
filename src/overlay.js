@@ -2,7 +2,7 @@
 import { drawTexts, SIZE_MAX, SIZE_MIN } from '../text.js';
 import { $, og, ov, S, T } from './core.js';
 import { fitPlayers, togglePlay, v } from './play.js';
-import { clamp, fillStyle, openTool, openWrite, selectText, styleTarget } from './tools.js';
+import { clamp, closeTool, fillStyle, openTool, openWrite, selectText, styleTarget } from './tools.js';
 import { allItems } from './subtitles.js';
 
 // ---------- Видео үстіндегі қабат: мәтінді көрсетеді, саусақпен жылжытуға, үлкейтуге береді ----------
@@ -156,7 +156,8 @@ function endTouch(e, cancelled) {
     // Таңдалып тұрған мәтінді тағы бір басса, жазуға ашылады.
     else if (!cancelled && !d.moved && d.wasSel) openWrite();
   } else if (tapDown && !cancelled) {
-    togglePlay();
+    // Бөлік таңдалып тұрса, видеоны басу алдымен таңдауды алады.
+    if (S.tab === 'clip') closeTool(); else togglePlay();
   }
   tapDown = false;
 }

@@ -9,7 +9,7 @@ import { placeSel } from './pieces.js';
 // ---------- Таймлайн ----------
 
 const C = {};
-const UI_FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const UI_FONT = 'Onest, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 let hatch = null;
 let hatch2 = null;
 export let padW = 0;

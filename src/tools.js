@@ -5,6 +5,7 @@ import {
 } from '../text.js';
 import { makeLines } from '../subs.js';
 import { $, outDuration, S, T } from './core.js';
+import { buildFontUi, fillFonts, openFontGroup } from './fontpick.js';
 import { v } from './play.js';
 import { neighbour, placeClip, placeSel, selItem } from './pieces.js';
 import { fillSubPanel } from './subtitles.js';
@@ -35,6 +36,8 @@ export function refreshUi() {
     $('cl-left').disabled = !neighbour(S.piece, -1);
     $('cl-right').disabled = !neighbour(S.piece, 1);
   }
+  $('tx-copy').hidden = S.tab !== 'text';
+  $('tx-copy').disabled = !selText();
   if (S.sheet === 'style') fillStyle();
   if (S.sheet === 'write') fillWrite();
   placeSel();
@@ -110,16 +113,7 @@ export function buildStyleUi() {
     b.addEventListener('click', pick((it) => applyTpl(it, tp)));
     $('st-tpls').appendChild(b);
   }
-  for (const f of FONTS) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.key = f.key;
-    b.textContent = f.name;
-    b.style.fontFamily = `"${family(f.key)}", var(--sans)`;
-    b.style.fontWeight = f.weight;
-    b.addEventListener('click', pick((it) => { it.font = f.key; it.tpl = null; loadFont(f.key).catch(() => {}); }));
-    $('st-fonts').appendChild(b);
-  }
+  buildFontUi();
   for (const st of STYLES) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -170,7 +164,7 @@ export function fillStyle() {
   for (const b of $('st-tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === styleTab));
   for (const el of $('sh-style').querySelectorAll('.sh-b')) el.hidden = el.dataset.tab !== styleTab;
   for (const b of $('st-tpls').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.tpl));
-  for (const b of $('st-fonts').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.font));
+  fillFonts(it);
   for (const b of $('st-styles').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.style));
   for (const b of $('st-colors').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.color));
   $('st-size').value = String(Math.round(((it.size - SIZE_MIN) / (SIZE_MAX - SIZE_MIN)) * 100));
@@ -182,6 +176,7 @@ export function openStyle() {
     fontsAsked = true;
     loadAllFonts();
   }
+  openFontGroup(styleTarget());
   S.sheet = 'style';
   refreshUi();
 }

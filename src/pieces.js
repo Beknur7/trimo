@@ -1,6 +1,7 @@
 // Бөліктер: бөлу, өшіру, шетінен тарту, мәтін жолағын тарту, таймлайнды басу.
 import { $, activeCuts, cutAt, fmtSec, PPS, S, T, tl, TL, Y_CLIP, Y_LANE } from './core.js';
 import { movePiece } from './clips.js';
+import { justDragged } from './dragpiece.js';
 import { paint, rebuild, resegment } from './editor.js';
 import { landing, pushSeek, seek, v } from './play.js';
 import { laneAdd, padW } from './timeline.js';
@@ -24,7 +25,7 @@ export function pieceAt(time) {
   return null;
 }
 
-function showPiece(p) {
+export function showPiece(p) {
   S.piece = p;
   S.tab = p ? 'clip' : null;
   S.sheet = null;
@@ -54,11 +55,17 @@ export function deletePiece() {
 }
 
 // Таңдалған бөліктің көршісі: dir -1 сол жақтағы, 1 оң жақтағы қалатын бөлік (арадағы кесінділерден аттайды).
-export function neighbour(p, dir) {
-  if (!p) return null;
+// Қалатын бөліктердің бәрі, солдан оңға.
+export function keptPieces() {
   const b = bounds();
   const list = [];
   for (let i = 0; i < b.length - 1; i++) if (b[i + 1] - b[i] > 0.02 && !cutAt((b[i] + b[i + 1]) / 2)) list.push({ start: b[i], end: b[i + 1] });
+  return list;
+}
+
+export function neighbour(p, dir) {
+  if (!p) return null;
+  const list = keptPieces();
   let i = list.findIndex((x) => Math.abs(x.start - p.start) < 0.01);
   if (i < 0) return null;
   // Екі кесіндінің арасында қалған қиқымды көрші деп санамаймыз: онымен ауысқаны көзге көрінбейді.
@@ -171,11 +178,13 @@ clipEl.addEventListener('pointercancel', endClipDrag);
 
 // Таймлайнның кез келген жерін басса, сызық сол сәтке барады.
 export function onTimelineClick(e) {
-  if (e.target.closest('#tl-sel, #tl-clip') || performance.now() - clipEndAt < 350) return;
+  if (e.target.closest('#tl-sel, #tl-clip') || performance.now() - clipEndAt < 350 || justDragged()) return;
   const r = tl.getBoundingClientRect();
   const y = e.clientY - r.top;
   const t = (e.clientX - r.left + tl.scrollLeft - padW) / PPS;
-  if (!(t > -0.3 && t < S.duration + 0.3)) return;
+  // Бөлік таңдалып тұрғанда басқа жерді басса, таңдау алынады.
+  const drop = () => { if (S.tab === 'clip') showPiece(null); };
+  if (!(t > -0.3 && t < S.duration + 0.3)) { drop(); return; }
   const at = clamp(t, 0, Math.max(0, S.duration - 0.02));
   const slack = 7 / PPS;
   v.pause();
@@ -203,7 +212,9 @@ export function onTimelineClick(e) {
     // Кесілмеген жерді басса, сол бөлік таңдалады. Кесілген жерде оң жақта «Қайтару» шығады.
     const p = pieceAt(at);
     if (p) showPiece(p);
-    else if (S.tab === 'clip') showPiece(null);
+    else drop();
+  } else {
+    drop();
   }
 }
 

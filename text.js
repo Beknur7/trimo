@@ -1,21 +1,30 @@
 // Видео үстіндегі мәтін: қаріптер және салу.
 // Алдын ала көру де, дайын видео да осы бір функциямен салынады, сондықтан екеуі бірдей шығады.
 
+// group: қаріп таңдағыштағы блогы. kz: қазақ әріптері толық; it: курсив; deco: сәнді мен қолжазба; ru: қазақ әріптері жоқ.
+export const FONT_GROUPS = ['kz', 'it', 'deco', 'ru'];
 export const FONTS = [
-  { key: 'onest', name: 'Onest', weight: 700 },
-  { key: 'montserrat', name: 'Montserrat', weight: 800 },
-  { key: 'jostkz', name: 'Jost', weight: 700 },
-  { key: 'golos', name: 'Golos', weight: 700 },
-  { key: 'rubik', name: 'Rubik', weight: 700 },
-  { key: 'oswald', name: 'Oswald', weight: 600 },
-  { key: 'robotoslab', name: 'Roboto Slab', weight: 700 },
-  { key: 'lora', name: 'Lora', weight: 600, range: '400 700' },
-  { key: 'playfair', name: 'Playfair', weight: 700, range: '400 900' },
-  { key: 'yeseva', name: 'Yeseva', weight: 400 },
-  { key: 'comfortaa', name: 'Comfortaa', weight: 700, range: '300 700' },
-  { key: 'lobster', name: 'Lobster', weight: 400 },
-  { key: 'caveat', name: 'Caveat', weight: 700 },
-  { key: 'pacifico', name: 'Pacifico', weight: 400 },
+  { key: 'onest', name: 'Onest', weight: 700, group: 'kz' },
+  { key: 'montserrat', name: 'Montserrat', weight: 800, group: 'kz' },
+  { key: 'jostkz', name: 'Jost', weight: 700, group: 'kz' },
+  { key: 'golos', name: 'Golos', weight: 700, group: 'kz' },
+  { key: 'rubik', name: 'Rubik', weight: 700, group: 'kz' },
+  { key: 'oswald', name: 'Oswald', weight: 600, group: 'kz' },
+  { key: 'robotoslab', name: 'Roboto Slab', weight: 700, group: 'kz' },
+  { key: 'lora', name: 'Lora', weight: 600, range: '400 700', group: 'kz' },
+  { key: 'playfair', name: 'Playfair', weight: 700, range: '400 900', group: 'kz' },
+  { key: 'montserrat-i', name: 'Montserrat', weight: 700, group: 'it' },
+  { key: 'rubik-i', name: 'Rubik', weight: 600, group: 'it' },
+  { key: 'playfair-i', name: 'Playfair', weight: 700, range: '400 900', group: 'it' },
+  { key: 'lora-i', name: 'Lora', weight: 600, range: '400 700', group: 'it' },
+  { key: 'yeseva', name: 'Yeseva', weight: 400, group: 'deco' },
+  { key: 'comfortaa', name: 'Comfortaa', weight: 700, range: '300 700', group: 'deco' },
+  { key: 'lobster', name: 'Lobster', weight: 400, group: 'deco' },
+  { key: 'caveat', name: 'Caveat', weight: 700, group: 'deco' },
+  { key: 'pacifico', name: 'Pacifico', weight: 400, group: 'deco' },
+  { key: 'tenor', name: 'Tenor Sans', weight: 400, group: 'ru' },
+  { key: 'bonanova', name: 'Bona Nova', weight: 400, group: 'ru' },
+  { key: 'bonanova-i', name: 'Bona Nova', weight: 400, group: 'ru' },
 ];
 
 export const COLORS = ['#FFFFFF', '#111111', '#FFD400', '#F0553A', '#B7F34A', '#4CC3FF', '#FF5FA2'];

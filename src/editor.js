@@ -1,6 +1,7 @@
 // Редактордың өзегі: бастау, кесінділерді есептеу (paint, rebuild), санақ, батырмалардың күйі.
 import { t } from '../i18n.js';
 import { $, activeCuts, fmt, fmtSec, outDuration, S, show, T, tl } from './core.js';
+import { maybeTour } from './tour.js';
 import { autoPauses } from './clips.js';
 import { pushSeek, resetPlayers, setPlaying } from './play.js';
 import { buildThumbs, layoutTimeline, readColors } from './timeline.js';
@@ -45,6 +46,7 @@ export function startEditor() {
   setPlaying(false);
   buildThumbs();
   histReset();
+  maybeTour();
 }
 
 // Таймлайнның құрамы өзгергеннен кейін (видео қосылды, бөлік көшті, артқа қайтарылды) бәрін соған келтіреді.

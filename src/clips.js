@@ -132,6 +132,30 @@ export function movePiece(a, b, p) {
   return f(a);
 }
 
+// [a, b) бөлігінің көшірмесін b нүктесіне қояды, одан кейінгінің бәрі оңға жылжиды. Көшірменің басын қайтарады.
+export function insertCopy(a, b) {
+  const len = b - a;
+  const sh = (t) => (t < b - 1e-6 ? t : t + len);
+  const grow = (it) => ({ ...it, start: sh(it.start), end: it.end <= b + 1e-6 ? it.end : it.end + len });
+  const copy = S.segs.flatMap((g) => {
+    const x = Math.max(a, g.t0), y = Math.min(b, segEnd(g));
+    return y - x > 1e-4 ? [{ src: g.src, in: g.in + x - g.t0, out: g.in + y - g.t0, t0: x + len }] : [];
+  });
+  const rest = S.segs.flatMap((g) => {
+    if (segEnd(g) <= b + 1e-6 || g.t0 >= b - 1e-6) return [{ ...g, t0: sh(g.t0) }];
+    return [{ ...g, out: g.in + b - g.t0 }, { src: g.src, in: g.in + b - g.t0, out: g.out, t0: b + len }];
+  });
+  S.segs = [...rest, ...copy].sort((x, y) => x.t0 - y.t0);
+  for (const k of ['pauses', 'retakes', 'layer', 'texts']) S[k] = S[k].map(grow);
+  S.subs.lines = S.subs.lines.map(grow);
+  if (S.subs.words) S.subs.words = S.subs.words.map(grow);
+  // Көшірме келесі кадрмен жалғасып кетпесін: соңына бөлу белгісі қойылады.
+  S.marks = [...S.marks.map(sh).filter((m) => Math.abs(m - (b + len)) > 1e-3), b + len].sort((x, y) => x - y);
+  compose();
+  S.marks = S.marks.filter((m) => m < S.duration - 0.05);
+  return b;
+}
+
 // Сөзді тануға арналған 16 кГц дыбыс, таймлайн ретімен.
 export function timelinePcm() {
   const one = S.segs.length === 1 ? srcOf(S.segs[0].src) : null;

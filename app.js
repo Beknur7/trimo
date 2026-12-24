@@ -3,6 +3,8 @@ import { getLang, onLang, setLang, t } from './i18n.js';
 import { TEMPLATES } from './text.js';
 import { $, activeCuts, outDuration, PPS, S, show, T, tl } from './src/core.js';
 import { locate } from './src/clips.js';
+import { copyPiece, copyText } from './src/copy.js';
+import { onPieceEnd, onPieceMove, onPiecePress, pieceDrag } from './src/dragpiece.js';
 import { addFile, openFile } from './src/open.js';
 import { paint, rebuild, recut, refreshStats, toggleCut } from './src/editor.js';
 import { pillCut, pushSeek, resetPill, seek, setPlaying, tick, togglePlay, v, vb } from './src/play.js';
@@ -66,7 +68,7 @@ tl.addEventListener('pointerdown', (e) => {
   mouseDrag = { x: e.clientX, sl: tl.scrollLeft, moved: false };
 });
 window.addEventListener('pointermove', (e) => {
-  if (!mouseDrag) return;
+  if (!mouseDrag || pieceDrag) return;
   if (!mouseDrag.moved && Math.abs(e.clientX - mouseDrag.x) < 4) return;
   mouseDrag.moved = true;
   T.lastProg = -1;
@@ -76,6 +78,13 @@ window.addEventListener('pointerup', () => {
   if (mouseDrag?.moved) tl.addEventListener('click', (e) => e.stopImmediatePropagation(), { capture: true, once: true });
   mouseDrag = null;
 });
+// Бөлікті басып тұрып сүйреу.
+tl.addEventListener('pointerdown', onPiecePress);
+tl.addEventListener('touchmove', onPieceMove, { passive: false });
+tl.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('pointermove', onPieceMove);
+for (const ev of ['pointerup', 'touchend', 'touchcancel']) window.addEventListener(ev, () => { const was = pieceDrag; onPieceEnd(); if (was) commit(); });
+window.addEventListener('pointercancel', (e) => { if (!pieceDrag || e.pointerType === 'mouse') { const was = pieceDrag; onPieceEnd(); if (was) commit(); } });
 window.addEventListener('resize', () => { layoutTimeline(); liftSheet(); });
 window.visualViewport?.addEventListener('resize', liftSheet);
 window.visualViewport?.addEventListener('scroll', liftSheet);
@@ -107,6 +116,8 @@ $('tab-sub').addEventListener('click', () => { v.pause(); openTool('sub'); });
 $('tab-split').addEventListener('click', splitHere);
 $('cl-split').addEventListener('click', splitHere);
 $('cl-del').addEventListener('click', deletePiece);
+$('cl-copy').addEventListener('click', () => { copyPiece(); commit(); });
+$('tx-copy').addEventListener('click', () => { copyText(); commit(); });
 $('cl-left').addEventListener('click', () => { shiftPiece(-1); commit(); });
 $('cl-right').addEventListener('click', () => { shiftPiece(1); commit(); });
 for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', closeTool);

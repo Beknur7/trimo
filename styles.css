@@ -1,7 +1,5 @@
 /* Trimo, «Қара студия» түрі: фон қара, түс тек видеоның өзінде, бір ғана екпін түсі бар. */
-@font-face { font-family: "Onest"; src: url("fonts/t/onest.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-@font-face { font-family: "Inter"; src: url("fonts/Inter-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
-@font-face { font-family: "Playfair Display"; src: url("fonts/t/playfair.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Onest"; src: url("fonts/Onest-VF.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 
 :root {
   --bg: #0B0B0C;
@@ -24,9 +22,9 @@
   --sub: #3A2A22;
   --sub-ink: #FFC9B8;
   --r: 12px;
-  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  /* Ірі жазулар классик серифпен: басты беттегі «Жаңа видео», сақтау бетінің тақырыбы. */
-  --display: "Playfair Display", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --sans: "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Бүкіл қосымша бір қаріппен: Onest. Ірі жазулар да сол, тек қоюырақ. */
+  --display: var(--sans);
   --brand: "Onest", var(--sans);
   color-scheme: dark;
 }
@@ -87,7 +85,7 @@ button, .btn { font: inherit; color: inherit; cursor: pointer; }
 .new:active { background: var(--raise); transform: scale(.99); }
 .new i { width: 62px; height: 62px; margin-bottom: 10px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; }
 .new i svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
-.new b { font: 600 24px/1.2 var(--display); letter-spacing: .005em; }
+.new b { font: 700 24px/1.2 var(--display); letter-spacing: -.01em; }
 .new small { font-size: 13px; color: var(--ink2); }
 #home.drag .new { border-color: var(--accent); background: var(--raise); }
 .link { align-self: center; margin-top: 14px; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink3); font-size: 14px; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 5px; }
@@ -171,7 +169,7 @@ dialog .hint { margin: 0 0 18px; }
 
 /* Күту */
 .busy-box { margin: auto 28px; }
-.busy-t { font: 500 24px/1.25 var(--display); margin: 0 0 20px; }
+.busy-t { font: 600 23px/1.25 var(--display); letter-spacing: -.01em; margin: 0 0 20px; }
 .bar { height: 4px; border-radius: 2px; background: var(--line2); overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width .2s linear; }
 .busy-n { color: var(--ink2); font-size: 14px; margin: 10px 0 0; font-variant-numeric: tabular-nums; }
@@ -213,7 +211,7 @@ dialog .hint { margin: 0 0 18px; }
 .pill:active { background: var(--raise); }
 
 .tlw { position: relative; flex: none; height: 136px; border-top: 1px solid var(--line); }
-.tl { height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; cursor: grab; }
+.tl { -webkit-touch-callout: none; -webkit-user-select: none; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; cursor: grab; }
 .tl::-webkit-scrollbar { display: none; }
 .tl-in { position: relative; height: 100%; }
 .tl canvas { position: sticky; left: 0; display: block; height: 100%; }
@@ -243,6 +241,11 @@ dialog .hint { margin: 0 0 18px; }
 .tl-clip { position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid #fff; border-radius: 4px; pointer-events: none; }
 /* Ұзақтығы бөліктің өз үстінде жазылады, бөлік экраннан шығып тұрса да көрініп тұрады. */
 .tl-len { position: sticky; left: 6px; display: inline-block; margin: 3px 0 0 4px; padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, .62); color: #fff; font-size: 10px; font-weight: 600; line-height: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Бөлікті сүйреп жатқанда: жақтау қызарады, түсетін жерде тік сызық тұрады. */
+.tl-clip.is-drag { border-color: var(--accent); background: rgba(240, 85, 58, .22); }
+.tl-clip.is-drag .g { display: none; }
+.tl-drop { position: absolute; z-index: 3; top: 14px; width: 4px; height: 76px; margin-left: -2px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 14px var(--accent); pointer-events: none; }
+.tl-drop[hidden] { display: none; }
 .tl-clip .g { position: absolute; top: -2px; bottom: -2px; width: 30px; pointer-events: auto; touch-action: none; cursor: ew-resize; }
 .tl-clip .g::before { content: ""; position: absolute; top: 0; bottom: 0; width: 14px; background: #fff; }
 .tl-clip .g::after { content: ""; position: absolute; top: 50%; width: 2px; height: 16px; margin-top: -8px; border-radius: 1px; background: #1b1b1e; }
@@ -261,11 +264,21 @@ dialog .hint { margin: 0 0 18px; }
 .dock .blk { flex: 1 0 74px; max-width: none; }
 .blk { flex: 1; min-width: 56px; max-width: 104px; padding: 0 2px; border: 0; border-radius: 10px; background: transparent; color: var(--ink3); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 10.5px; font-weight: 500; line-height: 1.15; text-align: center; }
 .blk svg, .ic-line svg, .ic-ok svg { width: 22px; height: 22px; flex: none; color: var(--ink); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.blk:active { background: var(--surface); }
+.blk:active { background: var(--raise); transform: scale(.92); transition-duration: .06s; }
+.blk:active svg { color: var(--accent); }
+/* Басқанда батырма сәл басылып, серпіліп қайтады; белгісі бір сәтке қызарады. */
+.blk, .ic, .chips button, .pill, .tl-add, .btn-save { transition: transform .3s cubic-bezier(.2, 1.6, .4, 1), background-color .28s ease, opacity .2s ease; }
+.blk svg { transition: color .28s ease; }
+.ic:active { transform: scale(.86); transition-duration: .06s; }
+.chips button:active, .pill:active { transform: scale(.95); transition-duration: .06s; }
+.btn-save:active { transform: scale(.96); transition-duration: .06s; }
 .blk[disabled] { opacity: .3; pointer-events: none; }
 .blk-b { flex: none; width: 46px; min-width: 46px; border-right: 1px solid var(--line); border-radius: 0; }
 .blk-b svg { color: var(--ink2); }
-.blks { flex: 1; min-width: 0; display: flex; align-items: stretch; justify-content: space-around; padding: 0 4px; }
+.blks { flex: 1; min-width: 0; display: flex; align-items: stretch; justify-content: space-around; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
+.blks::-webkit-scrollbar { display: none; }
+.blks .blk { flex: 1 0 54px; }
+.blk[hidden] { display: none; }
 .tool-b { flex: 1; min-width: 0; padding: 6px 14px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .tool-row { flex-direction: row; align-items: center; gap: 12px; }
 .tool-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 30px; }
@@ -291,7 +304,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 
 /* Астыдан шығатын парақ: таймлайнның үстін жабады, видеоға тимейді. */
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding: 4px 12px 10px; background: var(--surface); border-top: 1px solid var(--line2); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 30px rgba(0, 0, 0, .5); }
-#sh-style { height: 152px; }
+#sh-style { height: 208px; }
 .sh-h { display: flex; align-items: center; gap: 6px; }
 .sh-tabs { flex: 1; min-width: 0; display: flex; }
 .sh-tabs button { flex: 1; min-width: 0; min-height: 42px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink2); font-size: 13px; font-weight: 600; }
@@ -309,6 +322,13 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .tpls button span { padding: 2px 7px; border-radius: 5px; }
 .tpls button span[data-up] { text-transform: uppercase; }
 .seg-s { margin-bottom: 0; }
+.seg-f { gap: 6px; margin-bottom: 8px; }
+.seg.seg-f button { min-height: 32px; font-size: 12.5px; padding: 0 2px; }
+.sw-all input:checked { background: var(--accent); }
+.chips button[hidden] { display: none; }
+.sw-all { justify-content: space-between; margin-top: 6px; padding: 0 2px; color: var(--ink); }
+#st-fnote { margin: 4px 0 0; font-size: 11.5px; text-align: left; }
+.sw-all[hidden] { display: none; }
 .seg-s button { min-height: 38px; font-size: 13px; }
 .dots { margin-top: 10px; }
 .dots button { flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--line2); background: var(--c); }
@@ -321,7 +341,7 @@ textarea:focus-visible { outline-offset: 0; }
 
 /* Сақтау */
 .ex-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px 24px; }
-.ex-big { font: 500 27px/1.22 var(--display); font-variant-numeric: lining-nums; margin: 6px 0 20px; text-wrap: balance; }
+.ex-big { font: 700 27px/1.22 var(--display); letter-spacing: -.015em; font-variant-numeric: lining-nums; margin: 6px 0 20px; text-wrap: balance; }
 .lbl { color: var(--ink2); font-size: 13px; margin: 0 0 8px; }
 .seg { display: flex; gap: 8px; margin-bottom: 24px; }
 .seg button { flex: 1; min-height: 46px; border: 1px solid var(--line2); background: transparent; border-radius: 10px; font-weight: 500; font-size: 14px; }
@@ -331,5 +351,22 @@ textarea:focus-visible { outline-offset: 0; }
 #ex-v { display: block; width: 100%; max-height: 46dvh; background: var(--stage); border-radius: 14px; margin: 0 0 16px; }
 #ex-done .btn + .btn { margin-top: 10px; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Қозғалыс азайтылған телефонда батырма кішіреймейді, тек түсі жұмсақ ауысады. */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .blk, .ic, .chips button, .pill, .tl-add, .btn-save, .blk svg { transition: background-color .25s ease, color .25s ease, opacity .2s ease !important; }
+  .blk:active, .ic:active, .chips button:active, .pill:active, .btn-save:active, .tl-add:active { transform: none; }
+  .ic:active { background: var(--raise); }
+}
 @media (min-width: 560px) { #app { border-inline: 1px solid var(--line); } }
+
+/* Бір реттік түсіндірме: бір жер жарық қалады, қалғаны күңгірттенеді. */
+.tour { position: fixed; inset: 0; z-index: 50; }
+.tour-hole { position: fixed; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .74), 0 0 0 2px var(--accent); pointer-events: none; transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease; }
+.tour-card { position: fixed; left: 16px; right: 16px; max-width: 420px; margin: 0 auto; padding: 14px 16px 12px; border-radius: 16px; background: var(--raise); border: 1px solid var(--line2); box-shadow: 0 12px 34px rgba(0, 0, 0, .6); }
+.tour-n { margin: 0 0 4px; color: var(--accent); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tour-t { margin: 0 0 12px; color: var(--ink); font-size: 15px; line-height: 1.42; }
+.tour-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.tour-btns button { min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line2); background: transparent; color: var(--ink2); font-size: 14px; font-weight: 600; }
+.tour-btns .tour-next { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.tour-btns button[hidden] { display: none; }

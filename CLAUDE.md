@@ -14,7 +14,11 @@
 | `src/play.js` | `seek`, `pushSeek`, екі ойнатқыш `v`/`vb` (кесіндіден де, келесі клипке де кідірмей өту; `put` керек видеоны жүктейді), кадр циклі `tick`, «Қайтару» батырмасы |
 | `src/timeline.js` | Таймлайнды салу `draw`: сызғыш, видео жолағы, толқын, мәтін мен субтитр жолақтары; `layoutTimeline`, кадр суреттері, `laneAdd` (бос жолақтағы «+» жазуы) |
 | `src/pieces.js` | Бөліктер: `pieceAt`, `splitHere`, `deletePiece`, `shiftPiece` (көршісімен орын ауыстыру), шетінен тарту (`#tl-clip`), мәтін жолағын тарту (`#tl-sel`), `onTimelineClick` |
+| `src/dragpiece.js` | Бөлікті басып тұрып сүйреу (0,4 сек ұстаса басталады): `onPiecePress`, `onPieceMove`, `onPieceEnd`, түсетін жер `#tl-drop` |
+| `src/copy.js` | Көшіру: `copyText` (мәтін түрімен бірге), `copyPiece` (бөліктің көшірмесі өзінен кейін) |
 | `src/tools.js` | `refreshUi` (қай құрал, қай парақ ашық), `openTool`, `closeTool`, `addText`, стиль мен жазу парақтары |
+| `src/fontpick.js` | Мәтін қарпін таңдау: блоктар (`FONT_GROUPS`: kz, it, deco, ru), «Барлық мәтінге қою» (мәтіннің `solo` белгісі) |
+| `src/tour.js` | Бір реттік түсіндірме (6 қадам, `localStorage` `trimo-tour`). Автомат сынақта шықпайды, тек мекенжайда `?tour` тұрса |
 | `src/subtitles.js` | Авто субтитр: `runSubs`, жұмысшымен хабар алмасу, барысы, `fillSubPanel` |
 | `src/overlay.js` | Видео үстіндегі қабат: мәтінді салу, саусақпен жылжыту, үлкейту |
 | `src/export.js` | Сақтау: `openExport`, `runExport` (Mediabunny арқылы қайта жинау, әр бөлік өз видеосынан) |
@@ -45,4 +49,6 @@
 - `node --expose-internals check.js <trimo бумасы>`: белгісіз атау, артық импорт, ерте қолдану.
 - `edit.mjs`, `touch.mjs`, `layout.mjs`, `studio.mjs` (Edge, `<мекенжай> <видео>`), `wklayout.mjs` (Safari қозғалтқышы, жасанды күй).
 - Екі видео: `clips.mjs`, `clipsubs.mjs` (Edge, `<мекенжай> <видео> <видео2>`; өлшемі мен дыбыс жиілігі басқа сынақ видеосы `shots/test-wide.mp4`), `wkclips.mjs` (Safari қозғалтқышы).
+- Жаңа мүмкіндіктер: `feat.mjs` (Edge: қаріп, түсіндірме, таңдауды алу, көшіру, сүйреу, қаріп блоктары), `wkfeat.mjs` (Safari қозғалтқышы, саусақ оқиғалары).
+- Интерфейс қарпі Onest (`fonts/Onest-VF.woff2`, `inter.py` арқылы жасалған); мәтін қаріптері `fonts/t/` (`fonts.py`, `fonts2.py`).
 - Кодты өшіргенде жанындағы жолдарды қара: бір рет `requestAnimationFrame(tick)` бірге өшіп, сайтта сызық жылжымай қалған.
