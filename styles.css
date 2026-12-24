@@ -128,7 +128,7 @@ dialog .hint { margin: 0 0 18px; }
 .tl canvas { position: sticky; left: 0; display: block; height: 84px; }
 
 .tabs { display: flex; gap: 4px; margin: 6px 14px 0; padding: 4px; background: var(--line); border-radius: 13px; flex: none; }
-.tabs button { flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--ink2); font-weight: 600; font-size: 15px; }
+.tabs button { flex: 1; min-width: 0; min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--ink2); font-weight: 600; font-size: 15px; }
 .tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); }
 
 .panel { flex: none; margin: 8px 14px 14px; padding: 14px 16px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
@@ -172,6 +172,10 @@ textarea:focus-visible { outline-offset: 0; }
 .tx-time-b button { flex: 1; min-height: 42px; padding: 0 6px; border: 1.5px solid var(--line); border-radius: 11px; background: transparent; font-size: 13.5px; font-weight: 500; }
 .tx-time-b button:active, .chips button:active { background: var(--accent-soft); }
 .link-c { margin: 12px auto 0; }
+.sb-t { font-weight: 600; margin: 2px 0 12px; }
+#sb-run .btn { margin-top: 14px; min-height: 46px; }
+.sb-pos { margin: 6px 0 0; text-align: center; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+#p-sub .ic-line { width: 44px; }
 
 /* Сақтау */
 .ex-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px 24px; }

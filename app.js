@@ -4,7 +4,8 @@ import {
   QUALITY_HIGH, canEncodeVideo, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec,
 } from './vendor/mediabunny.min.js';
 import { HOP, DB_MIN, analyzeLevels, findCuts, keptSegments } from './detect.js';
-import { SR, analyzeRetakes } from './retake.js';
+import { SR, analyzeRetakes, phrases } from './retake.js';
+import { makeChunks, alignWords, makeLines } from './subs.js';
 import { FONTS, COLORS, STYLES, SIZE_MIN, SIZE_MAX, family, loadFont, loadAllFonts, drawTexts } from './text.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,6 +22,8 @@ const S = {
   cuts: [], pauses: [], retakes: [], useRetakes: true, strength: 0.5,
   outSize: null, abort: null, resultUrl: null,
   texts: [], sel: null, tab: 'cut', nextId: 1,
+  pcm: null, subBusy: false, subJob: null, subSel: null,
+  subs: { lines: [], style: { font: 'jostkz', size: 0.062, color: '#FFFFFF', style: 'shadow', x: 0.5, y: 0.8 } },
 };
 
 const v = $('v');
@@ -93,6 +96,7 @@ async function openFile(file) {
     S.width = vt.displayWidth;
     S.height = vt.displayHeight;
     S.db = db;
+    S.pcm = pcm;
     S.levels = analyzeLevels(db);
     S.retakes = [];
     try {
@@ -190,6 +194,10 @@ function startEditor() {
   $('rt-row').hidden = !S.retakes.length;
   S.texts = [];
   S.sel = null;
+  stopSubs();
+  S.subs.lines = [];
+  S.subSel = null;
+  $('sb-err').hidden = true;
   recut();
   show('editor');
   tlIn.style.width = Math.ceil(S.duration * PPS + PAD * 2) + 'px';
@@ -270,6 +278,10 @@ function tick() {
       tl.scrollLeft = Math.max(0, want);
     }
     $('t-now').textContent = fmt(outTime(t));
+    if (S.tab === 'sub' && S.subs.lines.length && document.activeElement !== $('sb-input')) {
+      const l = curLine();
+      if (l && l.id !== S.subSel) { S.subSel = l.id; fillSubLine(); }
+    }
     draw();
     drawOverlay();
   }
@@ -378,28 +390,32 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 
-  // Мәтін жолағы.
+  // Субтитр мен мәтін жолақтары.
   if (laneH) {
     ctx.font = '600 11px Onest, system-ui, sans-serif';
     ctx.textBaseline = 'middle';
-    const bh = laneH - 6;
-    for (const it of S.texts) {
-      const a = t2x(it.start), b = t2x(it.end);
-      if (b <= 0 || a >= w) continue;
-      const on = it.id === S.sel && S.tab === 'text';
-      const bw = Math.max(8, b - a);
-      ctx.fillStyle = on ? C.ink : C.line;
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(a, 4, bw, bh, 6); else ctx.rect(a, 4, bw, bh);
-      ctx.fill();
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(a + 4, 4, Math.max(0, bw - 8), bh);
-      ctx.clip();
-      ctx.fillStyle = on ? C.surface : C.ink;
-      ctx.fillText(it.text.split('\n')[0], Math.max(a, 0) + 7, 4 + bh / 2 + 0.5);
-      ctx.restore();
-    }
+    const bh = LANE - 6;
+    lanes().forEach((kind, li) => {
+      const y = li * LANE + 4;
+      const list = kind === 'sub' ? S.subs.lines : S.texts;
+      for (const it of list) {
+        const a = t2x(it.start), b = t2x(it.end);
+        if (b <= 0 || a >= w) continue;
+        const on = kind === 'sub' ? it.id === S.subSel && S.tab === 'sub' : it.id === S.sel && S.tab === 'text';
+        const bw = Math.max(8, b - a - (kind === 'sub' ? 1.5 : 0));
+        ctx.fillStyle = on ? C.ink : C.line;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(a, y, bw, bh, 6); else ctx.rect(a, y, bw, bh);
+        ctx.fill();
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(a + 4, y, Math.max(0, bw - 8), bh);
+        ctx.clip();
+        ctx.fillStyle = on ? C.surface : C.ink;
+        ctx.fillText(it.text.split('\n')[0], Math.max(a, 0) + 7, y + bh / 2 + 0.5);
+        ctx.restore();
+      }
+    });
     ctx.textBaseline = 'alphabetic';
   }
 
@@ -417,10 +433,17 @@ function onTimelineClick(e) {
   const t = (e.clientX - r.left + tl.scrollLeft - PAD) / PPS;
   const slack = 7 / PPS;
   if (laneH && e.clientY - r.top < laneH + 2) {
-    const it = S.texts.find((k) => t >= k.start - slack && t <= k.end + slack);
+    const kind = lanes()[Math.min(lanes().length - 1, Math.max(0, Math.floor((e.clientY - r.top) / LANE)))];
+    const list = kind === 'sub' ? S.subs.lines : S.texts;
+    const it = list.find((k) => t >= k.start - slack && t <= k.end + slack);
     if (it) {
       if (v.currentTime < it.start || v.currentTime >= it.end) v.currentTime = it.start + 0.01;
-      selectText(it.id);
+      if (kind === 'sub') {
+        S.subSel = it.id;
+        if (S.tab !== 'sub') setTab('sub'); else fillSubLine();
+      } else {
+        selectText(it.id);
+      }
       draw();
       return;
     }
@@ -452,8 +475,15 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 function selText() { return S.texts.find((x) => x.id === S.sel) || null; }
 
+function lanes() {
+  const a = [];
+  if (S.subs.lines.length || S.tab === 'sub') a.push('sub');
+  if (S.texts.length || S.tab === 'text') a.push('text');
+  return a;
+}
+
 function layoutTimeline() {
-  laneH = S.texts.length || S.tab === 'text' ? LANE : 0;
+  laneH = LANE * lanes().length;
   const h = TLH + laneH + 'px';
   tl.style.height = h;
   tlIn.style.height = h;
@@ -462,16 +492,17 @@ function layoutTimeline() {
 
 function setTab(tab) {
   S.tab = tab;
-  $('tab-cut').setAttribute('aria-selected', String(tab === 'cut'));
-  $('tab-text').setAttribute('aria-selected', String(tab === 'text'));
-  $('p-cut').hidden = tab !== 'cut';
-  $('p-text').hidden = tab !== 'text';
-  if (tab === 'text' && !fontsAsked) {
+  for (const k of ['cut', 'text', 'sub']) {
+    $('tab-' + k).setAttribute('aria-selected', String(tab === k));
+    $('p-' + k).hidden = tab !== k;
+  }
+  if (tab !== 'cut' && !fontsAsked) {
     fontsAsked = true;
     loadAllFonts();
   }
   layoutTimeline();
   fillTextPanel();
+  fillSubPanel();
   draw();
 }
 
@@ -514,8 +545,14 @@ function removeText() {
   draw();
 }
 
-function buildTextUi() {
-  const fonts = $('tx-fonts');
+// Қаріп, түр, түс, өлшем: мәтінге де, субтитрге де ортақ.
+function buildStyleUi(prefix, target, after) {
+  const pick = (fn) => () => {
+    const it = target();
+    if (!it) return;
+    fn(it);
+    after();
+  };
   for (const f of FONTS) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -523,44 +560,37 @@ function buildTextUi() {
     b.textContent = f.name;
     b.style.fontFamily = `"${family(f.key)}", var(--sans)`;
     b.style.fontWeight = f.weight;
-    b.addEventListener('click', () => {
-      const it = selText();
-      if (!it) return;
-      it.font = f.key;
-      loadFont(f.key).catch(() => {});
-      fillTextPanel();
-    });
-    fonts.appendChild(b);
+    b.addEventListener('click', pick((it) => { it.font = f.key; loadFont(f.key).catch(() => {}); }));
+    $(prefix + '-fonts').appendChild(b);
   }
-  const styles = $('tx-styles');
   for (const st of STYLES) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.key = st.key;
     b.textContent = st.name;
-    b.addEventListener('click', () => {
-      const it = selText();
-      if (!it) return;
-      it.style = st.key;
-      fillTextPanel();
-    });
-    styles.appendChild(b);
+    b.addEventListener('click', pick((it) => { it.style = st.key; }));
+    $(prefix + '-styles').appendChild(b);
   }
-  const colors = $('tx-colors');
   COLORS.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.key = c;
     b.style.setProperty('--c', c);
     b.setAttribute('aria-label', COLOR_NAMES[i]);
-    b.addEventListener('click', () => {
-      const it = selText();
-      if (!it) return;
-      it.color = c;
-      fillTextPanel();
-    });
-    colors.appendChild(b);
+    b.addEventListener('click', pick((it) => { it.color = c; }));
+    $(prefix + '-colors').appendChild(b);
   });
+  $(prefix + '-size').addEventListener('input', (e) => {
+    const it = target();
+    if (it) it.size = SIZE_MIN + (Number(e.target.value) / 100) * (SIZE_MAX - SIZE_MIN);
+  });
+}
+
+function fillStyleUi(prefix, it) {
+  for (const b of $(prefix + '-fonts').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.font));
+  for (const b of $(prefix + '-styles').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.style));
+  for (const b of $(prefix + '-colors').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.color));
+  $(prefix + '-size').value = String(Math.round(((it.size - SIZE_MIN) / (SIZE_MAX - SIZE_MIN)) * 100));
 }
 
 function fillTextPanel() {
@@ -570,11 +600,138 @@ function fillTextPanel() {
   if (!it) return;
   const input = $('tx-input');
   if (input.value !== it.text) input.value = it.text;
-  for (const b of $('tx-fonts').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.font));
-  for (const b of $('tx-styles').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.style));
-  for (const b of $('tx-colors').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.color));
-  $('tx-size').value = String(Math.round(((it.size - SIZE_MIN) / (SIZE_MAX - SIZE_MIN)) * 100));
+  fillStyleUi('tx', it);
   refreshWhen();
+}
+
+// ---------- Субтитр ----------
+
+let subWorker = null;
+
+function subItems() {
+  const st = S.subs.style;
+  return S.subs.lines.filter((l) => l.text.trim()).map((l) => ({ ...st, id: 'sub' + l.id, text: l.text, start: l.start, end: l.end }));
+}
+function allItems() {
+  return S.subs.lines.length ? [...subItems(), ...S.texts] : S.texts;
+}
+function curLine() {
+  const L = S.subs.lines;
+  if (!L.length) return null;
+  const t = v.currentTime || 0;
+  return L.find((l) => t >= l.start && t < l.end) || L.find((l) => l.start > t) || L[L.length - 1];
+}
+
+function fillSubPanel() {
+  const has = S.subs.lines.length > 0;
+  $('sb-run').hidden = !S.subBusy;
+  $('sb-empty').hidden = S.subBusy || has;
+  $('sb-edit').hidden = S.subBusy || !has;
+  if (S.subBusy || !has) return;
+  if (!S.subs.lines.some((l) => l.id === S.subSel)) S.subSel = curLine().id;
+  fillStyleUi('sb', S.subs.style);
+  fillSubLine();
+}
+
+function fillSubLine() {
+  const i = S.subs.lines.findIndex((l) => l.id === S.subSel);
+  if (i < 0) return;
+  const input = $('sb-input');
+  if (input.value !== S.subs.lines[i].text) input.value = S.subs.lines[i].text;
+  $('sb-pos').textContent = `${i + 1} / ${S.subs.lines.length} жол. Бос қалдырсаң, көрінбейді.`;
+}
+
+function stepSub(d) {
+  const L = S.subs.lines;
+  const i = L.findIndex((l) => l.id === S.subSel);
+  const next = L[clamp(i + d, 0, L.length - 1)];
+  if (!next) return;
+  v.pause();
+  S.subSel = next.id;
+  v.currentTime = next.start + 0.01;
+  fillSubLine();
+}
+
+function setSubBar(what, p) {
+  const pct = Math.round(clamp(p, 0, 1) * 100);
+  $('sb-what').textContent = what;
+  $('sb-bar').style.width = pct + '%';
+  $('sb-n').textContent = pct + '%';
+}
+
+function stopSubs() {
+  if (subWorker && S.subBusy) { subWorker.terminate(); subWorker = null; }
+  S.subBusy = false;
+  S.subJob = null;
+}
+
+function subFail(msg) {
+  stopSubs();
+  fillSubPanel();
+  fail($('sb-err'), msg);
+}
+
+function runSubs(oneThread = false) {
+  if (S.subBusy || !S.pcm || !S.levels) return;
+  $('sb-err').hidden = true;
+  const chunks = makeChunks(phrases(S.db, HOP, S.duration, S.levels), S.duration);
+  if (!chunks.length) { subFail('Бұл видеодан сөз табылмады.'); return; }
+  S.subBusy = true;
+  const job = S.subJob = {};
+  fillSubPanel();
+  setSubBar('Модель жүктеліп жатыр', 0);
+  const texts = new Array(chunks.length).fill('');
+  try {
+    subWorker = subWorker || new Worker(oneThread === true ? 'sub-worker.js?t=1' : 'sub-worker.js', { type: 'module' });
+  } catch {
+    subFail('Бұл браузер сөзді тани алмайды. Chrome не Safari-дің соңғы нұсқасымен көр.');
+    return;
+  }
+  subWorker.onmessage = (e) => {
+    if (S.subJob !== job) return;
+    const m = e.data;
+    if (m.type === 'load') setSubBar('Модель жүктеліп жатыр', m.p);
+    else if (m.type === 'ready') setSubBar('Сөзді танып жатырмын', 0);
+    else if (m.type === 'chunk') {
+      texts[m.i] = m.text;
+      setSubBar('Сөзді танып жатырмын', (m.i + 1) / chunks.length);
+    } else if (m.type === 'error') {
+      console.error(m.message);
+      if (m.threads > 1 && oneThread !== true) {
+        // Бірнеше ядромен іске қосылмаса, бір ядромен қайта көреміз: баяу, бірақ сенімді.
+        stopSubs();
+        runSubs(true);
+        return;
+      }
+      subFail('Тану іске қосылмады. Интернетті тексеріп, қайта көр.');
+    } else if (m.type === 'done') {
+      const words = chunks.flatMap((c, i) => alignWords(texts[i], c));
+      const lines = makeLines(words).map((l) => ({ ...l, id: S.nextId++ }));
+      S.subBusy = false;
+      S.subJob = null;
+      if (!lines.length) { subFail('Сөз танылмады. Дауыс анық естіле ме, тексер.'); return; }
+      S.subs.lines = lines;
+      S.subSel = null;
+      loadFont(S.subs.style.font).catch(() => {});
+      layoutTimeline();
+      fillSubPanel();
+      draw();
+    }
+  };
+  subWorker.onerror = (e) => {
+    if (S.subJob !== job) return;
+    console.error(e.message || e);
+    subFail('Тану іске қосылмады. Интернетті тексеріп, қайта көр.');
+  };
+  subWorker.postMessage({ type: 'run', pcm: S.pcm, sr: SR, chunks: chunks.map((c) => ({ start: c.start, end: c.end })) });
+}
+
+function clearSubs() {
+  S.subs.lines = [];
+  S.subSel = null;
+  layoutTimeline();
+  fillSubPanel();
+  draw();
 }
 
 function refreshWhen() {
@@ -619,19 +776,20 @@ function drawOverlay() {
   const k = Math.min(w / S.width, h / S.height);
   const ox = (w - S.width * k) / 2, oy = (h - S.height * k) / 2;
   ovRect = { ox, oy, k };
-  if (!S.texts.length) { ovBoxes = []; return; }
+  const items = allItems();
+  if (!items.length) { ovBoxes = []; return; }
   og.setTransform(dpr * k, 0, 0, dpr * k, ox * dpr, oy * dpr);
   og.save();
   og.beginPath();
   og.rect(0, 0, S.width, S.height);
   og.clip();
-  ovBoxes = drawTexts(og, S.width, S.height, S.texts, v.currentTime || 0);
-  if (S.tab === 'text') {
+  ovBoxes = drawTexts(og, S.width, S.height, items, v.currentTime || 0);
+  if (S.tab !== 'cut') {
     if (drag && snapX) {
       og.fillStyle = '#F0553A';
       og.fillRect(S.width / 2 - 1 / k, 0, 2 / k, S.height);
     }
-    const b = ovBoxes.find((x) => x.id === S.sel);
+    const b = S.tab === 'sub' ? ovBoxes.find((x) => typeof x.id === 'string') : ovBoxes.find((x) => x.id === S.sel);
     if (b) {
       const pad = 5 / k;
       og.strokeStyle = 'rgba(0,0,0,0.5)';
@@ -657,22 +815,23 @@ ov.addEventListener('pointerdown', (e) => {
   const p = ovPoint(e);
   const slack = 10 / ovRect.k;
   const hit = [...ovBoxes].reverse().find((b) => p.x >= b.x - slack && p.x <= b.x + b.w + slack && p.y >= b.y - slack && p.y <= b.y + b.h + slack);
-  const item = hit && S.texts.find((x) => x.id === hit.id);
+  const isSub = hit && typeof hit.id === 'string';
+  const item = isSub ? S.subs.style : hit && S.texts.find((x) => x.id === hit.id);
   if (!item) { tapDown = true; return; }
   v.pause();
-  drag = { id: item.id, dx: p.x - item.x * S.width, dy: p.y - item.y * S.height, sx: e.clientX, sy: e.clientY, moved: false };
+  drag = { id: hit.id, item, dx: p.x - item.x * S.width, dy: p.y - item.y * S.height, sx: e.clientX, sy: e.clientY, moved: false };
   try { ov.setPointerCapture(e.pointerId); } catch { /* міндетті емес */ }
-  selectText(item.id);
+  if (isSub) { if (S.tab !== 'sub') setTab('sub'); }
+  else selectText(item.id);
 });
 ov.addEventListener('pointermove', (e) => {
   if (!drag) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
   drag.moved = true;
-  const item = S.texts.find((x) => x.id === drag.id);
-  if (!item) return;
+  const item = drag.item;
   const p = ovPoint(e);
   // Мәтін кадрдан шығып кетпесін.
-  const box = ovBoxes.find((b) => b.id === item.id);
+  const box = ovBoxes.find((b) => b.id === drag.id);
   const hw = box ? Math.min(0.5, box.w / 2 / S.width) : 0.04;
   const hh = box ? Math.min(0.5, box.h / 2 / S.height) : 0.04;
   let x = clamp((p.x - drag.dx) / S.width, hw, 1 - hw);
@@ -751,7 +910,7 @@ async function runExport() {
   try { lock = await navigator.wakeLock?.request('screen'); } catch { /* міндетті емес */ }
   const t0 = performance.now();
   try {
-    const texts = S.texts.filter((x) => x.text.trim());
+    const texts = [...subItems(), ...S.texts.filter((x) => x.text.trim())];
     await Promise.allSettled(texts.map((x) => loadFont(x.font)));
     const { blob, audioCodec } = await exportVideo(S.file, kept, S.outSize, S.abort.signal, (p) => setBar('ex', p), texts);
     if (S.resultUrl) URL.revokeObjectURL(S.resultUrl);
@@ -953,9 +1112,9 @@ $('retakes').addEventListener('change', (e) => {
   rebuild();
   draw();
 });
-buildTextUi();
-$('tab-cut').addEventListener('click', () => setTab('cut'));
-$('tab-text').addEventListener('click', () => setTab('text'));
+buildStyleUi('tx', selText, fillTextPanel);
+buildStyleUi('sb', () => S.subs.style, fillSubPanel);
+for (const k of ['cut', 'text', 'sub']) $('tab-' + k).addEventListener('click', () => setTab(k));
 $('tx-add').addEventListener('click', addText);
 $('tx-more').addEventListener('click', addText);
 $('tx-del').addEventListener('click', removeText);
@@ -963,9 +1122,15 @@ $('tx-input').addEventListener('input', (e) => {
   const it = selText();
   if (it) it.text = e.target.value;
 });
-$('tx-size').addEventListener('input', (e) => {
-  const it = selText();
-  if (it) it.size = SIZE_MIN + (Number(e.target.value) / 100) * (SIZE_MAX - SIZE_MIN);
+$('sb-go').addEventListener('click', () => runSubs());
+$('sb-stop').addEventListener('click', () => { stopSubs(); fillSubPanel(); });
+$('sb-clear').addEventListener('click', clearSubs);
+$('sb-prev').addEventListener('click', () => stepSub(-1));
+$('sb-next').addEventListener('click', () => stepSub(1));
+$('sb-input').addEventListener('focus', () => v.pause());
+$('sb-input').addEventListener('input', (e) => {
+  const l = S.subs.lines.find((x) => x.id === S.subSel);
+  if (l) l.text = e.target.value;
 });
 $('tx-from').addEventListener('click', () => setRange('from'));
 $('tx-to').addEventListener('click', () => setRange('to'));
@@ -1065,7 +1230,19 @@ $('how-copy').addEventListener('click', async () => {
 // Интернетсіз де ашылуы үшін. Жергілікті сынақта қоспаймыз.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Сөзді тез тану үшін бет бір рет қайта жүктелуі керек. Мұны тек басты бетте,
+  // адам әлі ештеңе баспаған кезде ғана жасаймыз.
+  let touched = false;
+  window.addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
+  const speedUp = () => {
+    if (self.crossOriginIsolated || !navigator.serviceWorker.controller || touched) return;
+    if (!$('home').classList.contains('is-on') || sessionStorage.getItem('trimo-coi')) return;
+    sessionStorage.setItem('trimo-coi', '1');
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', speedUp);
+  speedUp();
 }
 
 // Сынақ үшін: жергілікті мекенжайда ғана ашық.
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab, selectText, getBoxes: () => ovBoxes };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab, selectText, runSubs, getBoxes: () => ovBoxes };
