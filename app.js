@@ -619,5 +619,83 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { re
 
 requestAnimationFrame(tick);
 
+// ---------- Қосымша етіп орнату ----------
+
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ua = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(ua);
+let installPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+window.addEventListener('appinstalled', () => { $('install').hidden = true; });
+
+function showInstallHelp() {
+  let steps;
+  let note;
+  if (isIOS) {
+    steps = [
+      'Бұл бетті Safari-де аш. Telegram не Instagram ішінде тұрсаң, «⋯» не компас белгісін басып, «Safari-де ашу» (Открыть в Safari) таңда.',
+      'Экранның төменгі жағындағы «Бөлісу» (Поделиться) белгісін бас: шаршыдан жоғары шыққан жебе.',
+      'Тізімді төмен айналдырып, «Басты экранға қосу» (На экран «Домой») таңда.',
+      'Жоғарғы оң жақтағы «Қосу» (Добавить) бас.',
+    ];
+    note = 'iPhone-да бұл тек Safari арқылы жасалады. Мұны Apple шектеген.';
+  } else if (isAndroid) {
+    steps = [
+      'Бұл бетті Chrome-да аш. Telegram не Instagram ішінде тұрсаң, «⋮» басып, «Chrome-да ашу» таңда.',
+      'Жоғарғы оң жақтағы «⋮» үш нүктені бас.',
+      '«Басты экранға қосу» не «Қолданбаны орнату» (Добавить на гл. экран / Установить приложение) таңда.',
+      '«Орнату» бас.',
+    ];
+    note = 'Иконка басты экранда не қолданбалар тізімінде пайда болады.';
+  } else {
+    steps = [
+      'Телефонда осы сілтемені аш: iPhone-да Safari, Android-та Chrome.',
+      'iPhone: «Бөлісу» белгісі → «Басты экранға қосу».',
+      'Android: «⋮» үш нүкте → «Қолданбаны орнату».',
+    ];
+    note = 'Компьютерде Chrome мекенжай жолағының оң жағындағы орнату белгісін басуға болады.';
+  }
+  const ol = $('how-steps');
+  ol.textContent = '';
+  for (const s of steps) {
+    const li = document.createElement('li');
+    li.textContent = s;
+    ol.appendChild(li);
+  }
+  $('how-note').textContent = note;
+  $('how-copy').textContent = 'Сілтемені көшіру';
+  $('how').showModal();
+}
+
+$('install').hidden = isStandalone;
+$('install').addEventListener('click', async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice.catch(() => {});
+    installPrompt = null;
+    return;
+  }
+  showInstallHelp();
+});
+$('how-ok').addEventListener('click', () => $('how').close());
+$('how-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(location.origin + location.pathname);
+    $('how-copy').textContent = 'Көшірілді';
+  } catch {
+    $('how-copy').textContent = location.origin + location.pathname;
+  }
+});
+
+// Интернетсіз де ашылуы үшін. Жергілікті сынақта қоспаймыз.
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
 // Сынақ үшін: жергілікті мекенжайда ғана ашық.
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration };

@@ -31,6 +31,7 @@
       <label class="btn btn-main" for="file">Видео таңдау</label>
       <input id="file" type="file" accept="video/*" class="sr">
       <p id="home-err" class="err" role="alert" hidden></p>
+      <button class="link" id="install" type="button" hidden>Қосымша етіп орнату</button>
     </div>
     <p class="foot">Видео еш жерге жіберілмейді. Бәрі осы құрылғыда өңделеді.</p>
   </section>
@@ -117,6 +118,14 @@
       </div>
     </div>
   </section>
+
+  <dialog id="how" aria-labelledby="how-h">
+    <h2 class="ex-big" id="how-h">Басты экранға қосу</h2>
+    <ol class="steps" id="how-steps"></ol>
+    <p class="hint" id="how-note"></p>
+    <button class="btn btn-line" id="how-copy" type="button">Сілтемені көшіру</button>
+    <button class="btn btn-main" id="how-ok" type="button">Түсінікті</button>
+  </dialog>
 
 </main>
 <script type="module" src="app.js"></script>
