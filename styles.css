@@ -11,6 +11,8 @@
   --on-accent: #FFF8F0;
   --accent-soft: #F6DDD3;
   --stage: #1D1A17;
+  --retake: #1F6F78;
+  --retake-soft: #D3E7E6;
   --r: 14px;
   --sans: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --serif: "Lora", Georgia, "Times New Roman", serif;
@@ -27,6 +29,8 @@
     --on-accent: #1B1210;
     --accent-soft: #4B2A20;
     --stage: #0E0C0A;
+    --retake: #6CC6CC;
+    --retake-soft: #173A3E;
   }
 }
 
@@ -131,6 +135,13 @@ input[type="range"]::-webkit-slider-runnable-track { height: 5px; border-radius:
 input[type="range"]::-moz-range-track { height: 5px; border-radius: 3px; background: var(--line); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10.5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
 input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+
+.sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 15px; cursor: pointer; }
+.sw i { font-style: normal; color: var(--retake); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sw input { -webkit-appearance: none; appearance: none; flex: none; width: 46px; height: 28px; margin: 0; border-radius: 14px; background: var(--line); position: relative; cursor: pointer; transition: background-color .15s ease; }
+.sw input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); transition: transform .15s ease; }
+.sw input:checked { background: var(--retake); }
+.sw input:checked::after { transform: translateX(18px); }
 
 /* Сақтау */
 .ex-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px 24px; }

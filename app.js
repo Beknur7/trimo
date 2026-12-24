@@ -4,6 +4,7 @@ import {
   QUALITY_HIGH, canEncodeVideo, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec,
 } from './vendor/mediabunny.min.js';
 import { HOP, DB_MIN, analyzeLevels, findCuts, keptSegments } from './detect.js';
+import { SR, analyzeRetakes } from './retake.js';
 
 const $ = (id) => document.getElementById(id);
 const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
@@ -15,7 +16,7 @@ const S = {
   file: null, url: null, name: '',
   duration: 0, width: 0, height: 0,
   db: null, levels: null,
-  cuts: [], strength: 0.5,
+  cuts: [], pauses: [], retakes: [], useRetakes: true, strength: 0.5,
   outSize: null, abort: null, resultUrl: null,
 };
 
@@ -79,7 +80,7 @@ async function openFile(file) {
     if (!(await at.canDecode())) throw new UserError('Бұл видеоның дыбыс форматын осы браузер аша алмады.');
 
     const duration = await input.computeDuration();
-    const db = await readEnvelope(at, duration, (p) => setBar('busy', p));
+    const { db, pcm } = await readEnvelope(at, duration, (p) => setBar('busy', p));
 
     if (S.url) URL.revokeObjectURL(S.url);
     S.file = file;
@@ -90,6 +91,12 @@ async function openFile(file) {
     S.height = vt.displayHeight;
     S.db = db;
     S.levels = analyzeLevels(db);
+    S.retakes = [];
+    try {
+      S.retakes = analyzeRetakes(pcm, db, HOP, duration, S.levels).retakes.map((r) => ({ ...r, kind: 'retake', on: true }));
+    } catch (e) {
+      console.error(e);
+    }
     S.canDecodeVideo = await vt.canDecode();
     startEditor();
   } catch (e) {
@@ -110,28 +117,43 @@ function setBar(which, p) {
   $(which === 'busy' ? 'busy-n' : 'ex-n').textContent = pct + '%';
 }
 
-// Әр 10 мс терезенің орташа қуатын дБ-ға айналдырады.
+// Бір өткенде екі нәрсе жинайды: әр 10 мс терезенің деңгейі (дБ) және
+// қайталауды іздеуге арналған 16 кГц моно дыбыс.
 async function readEnvelope(audioTrack, duration, onProgress) {
   const n = Math.max(1, Math.ceil(duration / HOP));
   const sum = new Float64Array(n);
   const cnt = new Uint32Array(n);
+  const pcm = new Float32Array(Math.ceil(duration * SR) + SR);
   const sink = new AudioSampleSink(audioTrack);
   let buf = new Float32Array(0);
+  let mono = new Float32Array(0);
+  let pos = -1, acc = 0, accN = 0, phase = 0;
   let lastUi = 0;
   for await (const sample of sink.samples()) {
     const frames = sample.numberOfFrames;
     const ch = sample.numberOfChannels;
-    const hopFrames = sample.sampleRate * HOP;
-    const base = sample.timestamp * sample.sampleRate;
-    if (buf.length < frames) buf = new Float32Array(frames);
+    const sr = sample.sampleRate;
+    const hopFrames = sr * HOP;
+    const base = sample.timestamp * sr;
+    if (buf.length < frames) { buf = new Float32Array(frames); mono = new Float32Array(frames); }
+    mono.fill(0, 0, frames);
     for (let c = 0; c < ch; c++) {
       sample.copyTo(buf, { planeIndex: c, format: 'f32-planar' });
       for (let i = 0; i < frames; i++) {
+        const x = buf[i];
+        mono[i] += x / ch;
         const k = Math.floor((base + i) / hopFrames);
         if (k < 0 || k >= n) continue;
-        const x = buf[i];
         sum[k] += x * x;
         if (c === 0) cnt[k]++;
+      }
+    }
+    if (pos < 0) pos = Math.max(0, Math.round(sample.timestamp * SR));
+    for (let i = 0; i < frames; i++) {
+      acc += mono[i]; accN++; phase += SR;
+      if (phase >= sr) {
+        if (pos < pcm.length) pcm[pos++] = acc / accN;
+        acc = 0; accN = 0; phase -= sr;
       }
     }
     const ts = sample.timestamp;
@@ -150,7 +172,7 @@ async function readEnvelope(audioTrack, duration, onProgress) {
     const mean = cnt[i] ? sum[i] / (cnt[i] * ch) : 0;
     db[i] = Math.max(DB_MIN, 10 * Math.log10(mean + 1e-10));
   }
-  return db;
+  return { db, pcm: pcm.subarray(0, Math.max(0, pos)) };
 }
 
 // ---------- 2. Редактор ----------
@@ -160,6 +182,9 @@ function startEditor() {
   v.src = S.url;
   v.load();
   S.strength = Number($('strength').value) / 100;
+  S.useRetakes = true;
+  $('retakes').checked = true;
+  $('rt-row').hidden = !S.retakes.length;
   recut();
   show('editor');
   tlIn.style.width = Math.ceil(S.duration * PPS + PAD * 2) + 'px';
@@ -170,17 +195,34 @@ function startEditor() {
 }
 
 function recut() {
-  S.cuts = findCuts(S.db, S.duration, S.strength, S.levels).map((c) => ({ ...c, on: true }));
+  S.pauses = findCuts(S.db, S.duration, S.strength, S.levels).map((c) => ({ ...c, kind: 'pause', on: true }));
+  rebuild();
+}
+
+// Пауза мен қайталауды бір тізімге жинайды. Қосулы қайталаудың ішіне түскен пауза бөлек көрсетілмейді.
+function rebuild() {
+  const rt = S.useRetakes ? S.retakes : [];
+  const live = rt.filter((r) => r.on);
+  const ps = S.pauses.filter((p) => !live.some((r) => p.start < r.end && p.end > r.start));
+  S.cuts = [...ps, ...rt].sort((a, b) => a.start - b.start);
   refreshStats();
 }
 
 function refreshStats() {
   const on = activeCuts();
   const saved = on.reduce((a, c) => a + c.end - c.start, 0);
-  $('stat').textContent = on.length ? `${on.length} пауза · ${fmtSec(saved)} қысқарды` : '';
+  const nP = on.filter((c) => c.kind === 'pause').length;
+  const nR = on.length - nP;
+  const parts = [];
+  if (nP) parts.push(`${nP} пауза`);
+  if (nR) parts.push(`${nR} қайталау`);
+  $('stat').textContent = on.length ? `${parts.join(', ')} · ${fmtSec(saved)}` : '';
   $('t-old').textContent = on.length ? fmt(S.duration) : '';
   $('t-new').textContent = fmt(outDuration());
-  let hint = 'Сызылған жерді бассаң, сол пауза орнында қалады.';
+  $('rt-n').textContent = S.retakes.length ? `(${S.retakes.length})` : '';
+  let hint = S.retakes.length && S.useRetakes
+    ? 'Қызғылт сызық: пауза. Көк сызық: қайталанған сөз. Бассаң, орнында қалады.'
+    : 'Сызылған жерді бассаң, сол пауза орнында қалады.';
   if (!S.cuts.length) {
     hint = S.levels.range < 10
       ? 'Бұл видеода анық пауза жоқ сияқты: дауыс пен тыныштықтың айырмасы тым аз.'
@@ -230,13 +272,12 @@ function tick() {
 
 const C = {};
 let hatch = null;
-function readColors() {
-  const cs = getComputedStyle(document.documentElement);
-  for (const k of ['surface', 'ink', 'ink2', 'line', 'accent', 'accent-soft']) C[k] = cs.getPropertyValue('--' + k).trim();
+let hatch2 = null;
+function stripes(color) {
   const p = document.createElement('canvas');
   p.width = p.height = 8;
   const g = p.getContext('2d');
-  g.strokeStyle = C.accent;
+  g.strokeStyle = color;
   g.globalAlpha = 0.55;
   g.lineWidth = 1.4;
   g.beginPath();
@@ -244,7 +285,14 @@ function readColors() {
   g.moveTo(-6, 6); g.lineTo(6, -6);
   g.moveTo(2, 14); g.lineTo(14, 2);
   g.stroke();
-  hatch = ctx.createPattern(p, 'repeat');
+  return ctx.createPattern(p, 'repeat');
+}
+
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ['surface', 'ink', 'ink2', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft']) C[k] = cs.getPropertyValue('--' + k).trim();
+  hatch = stripes(C.accent);
+  hatch2 = stripes(C.retake);
 }
 
 function draw() {
@@ -272,13 +320,14 @@ function draw() {
     const a = Math.max(x0, t2x(c.start));
     const b = Math.min(x1, t2x(c.end));
     if (b <= 0 || a >= w || b <= a) continue;
+    const rt = c.kind === 'retake';
     if (c.on) {
-      ctx.fillStyle = C['accent-soft'];
+      ctx.fillStyle = C[rt ? 'retake-soft' : 'accent-soft'];
       ctx.fillRect(a, top, b - a, h);
-      ctx.fillStyle = hatch;
+      ctx.fillStyle = rt ? hatch2 : hatch;
       ctx.fillRect(a, top, b - a, h);
     } else {
-      ctx.strokeStyle = C.ink2;
+      ctx.strokeStyle = rt ? C.retake : C.ink2;
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 3]);
       ctx.strokeRect(a + 0.5, top + 0.5, Math.max(1, b - a - 1), h - 1);
@@ -333,10 +382,11 @@ function onTimelineClick(e) {
   const r = tl.getBoundingClientRect();
   const t = (e.clientX - r.left + tl.scrollLeft - PAD) / PPS;
   const slack = 7 / PPS;
-  const c = S.cuts.find((k) => t >= k.start - slack && t <= k.end + slack);
+  const hits = S.cuts.filter((k) => t >= k.start - slack && t <= k.end + slack);
+  const c = hits.find((k) => k.kind === 'pause') || hits[0];
   if (c) {
     c.on = !c.on;
-    refreshStats();
+    rebuild();
   } else {
     v.currentTime = Math.min(S.duration, Math.max(0, t));
   }
@@ -598,6 +648,11 @@ window.addEventListener('resize', draw);
 $('strength').addEventListener('input', (e) => {
   S.strength = Number(e.target.value) / 100;
   recut();
+  draw();
+});
+$('retakes').addEventListener('change', (e) => {
+  S.useRetakes = e.target.checked;
+  rebuild();
   draw();
 });
 $('save').addEventListener('click', openExport);
