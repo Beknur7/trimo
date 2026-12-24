@@ -4,7 +4,7 @@ import {
   COLORS, family, FONTS, loadAllFonts, loadFont, LOOK_RESET, SIZE_MAX, SIZE_MIN, STYLES, TEMPLATES,
 } from '../text.js';
 import { makeLines } from '../subs.js';
-import { $, fmtSec, outDuration, S, T } from './core.js';
+import { $, outDuration, S, T } from './core.js';
 import { v } from './play.js';
 import { placeClip, placeSel, selItem } from './pieces.js';
 import { fillSubPanel } from './subtitles.js';
@@ -30,9 +30,7 @@ export function refreshUi() {
   $('sh-write').hidden = S.sheet !== 'write';
   fillSubPanel();
   if (S.tab === 'clip' && S.piece) {
-    const len = S.piece.end - S.piece.start;
-    $('cl-len').textContent = t('clip.len', { t: fmtSec(len) });
-    $('cl-del').disabled = outDuration() - len < 0.1; // соңғы қалған бөлікті өшіртпейміз
+    $('cl-del').disabled = outDuration() - (S.piece.end - S.piece.start) < 0.1; // соңғы қалған бөлікті өшіртпейміз
   }
   if (S.sheet === 'style') fillStyle();
   if (S.sheet === 'write') fillWrite();

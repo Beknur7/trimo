@@ -54,7 +54,7 @@ const D = {
     'hard': 'Қатаң',
 
     'clip.del': 'Өшіру',
-    'clip.len': (v) => `Таңдалған бөлік: ${v.t}`,
+    'tl.text': 'Мәтін қосу',
 
     'tx.add': 'Қосу',
     'tx.auto': 'Авто субтитр',
@@ -189,7 +189,7 @@ const D = {
     'hard': 'Жёстко',
 
     'clip.del': 'Удалить',
-    'clip.len': (v) => `Выбранный кусок: ${v.t}`,
+    'tl.text': 'Добавить текст',
 
     'tx.add': 'Добавить',
     'tx.auto': 'Авто субтитры',
@@ -324,7 +324,7 @@ const D = {
     'hard': 'Tight',
 
     'clip.del': 'Delete',
-    'clip.len': (v) => `Selected clip: ${v.t}`,
+    'tl.text': 'Add text',
 
     'tx.add': 'Add',
     'tx.auto': 'Auto captions',

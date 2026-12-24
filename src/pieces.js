@@ -1,9 +1,9 @@
 // Бөліктер: бөлу, өшіру, шетінен тарту, мәтін жолағын тарту, таймлайнды басу.
-import { $, activeCuts, cutAt, PPS, S, T, tl, TL, Y_CLIP, Y_LANE } from './core.js';
+import { $, activeCuts, cutAt, fmtSec, PPS, S, T, tl, TL, Y_CLIP, Y_LANE } from './core.js';
 import { paint, rebuild } from './editor.js';
 import { landing, pushSeek, seek, v } from './play.js';
-import { padW } from './timeline.js';
-import { clamp, refreshUi, selText } from './tools.js';
+import { laneAdd, padW } from './timeline.js';
+import { addText, clamp, openTool, refreshUi, selText } from './tools.js';
 
 // ---------- Бөлу: видеоны сызық тұрған жерден бөледі, бөлікті таңдап өшіруге болады ----------
 
@@ -68,6 +68,7 @@ function cutEdge(x, dir) {
 const clipEl = $('tl-clip');
 clipEl.style.top = Y_CLIP + 'px';
 clipEl.style.height = (TL.thumb + TL.wave) + 'px';
+const lenEl = $('cl-len');
 export let clipDrag = null;
 let clipEndAt = 0;
 
@@ -77,6 +78,7 @@ export function placeClip() {
   if (!p) return;
   clipEl.style.left = (padW + p.start * PPS) + 'px';
   clipEl.style.width = Math.max(4, (p.end - p.start) * PPS) + 'px';
+  lenEl.textContent = fmtSec(p.end - p.start);
 }
 
 clipEl.addEventListener('pointerdown', (e) => {
@@ -149,9 +151,15 @@ export function onTimelineClick(e) {
   const at = clamp(t, 0, Math.max(0, S.duration - 0.02));
   const slack = 7 / PPS;
   v.pause();
-  if (y >= Y_LANE && y < Y_CLIP - 2) {
+  if (y >= Y_LANE - 2) {
     const kind = y < Y_LANE + TL.lane ? 'text' : 'sub';
     const list = kind === 'sub' ? S.subs.lines : S.texts;
+    const add = laneAdd[kind];
+    const lx = e.clientX - r.left;
+    if (add && lx >= add.x - 4 && lx <= add.x + add.w) {
+      if (kind === 'text') addText(); else openTool('sub');
+      return;
+    }
     const it = [...list].reverse().find((k) => t >= k.start - slack && t <= k.end + slack);
     if (it) {
       seek(clamp(at, it.start + 0.01, Math.max(it.start + 0.01, it.end - 0.02)));
@@ -163,7 +171,7 @@ export function onTimelineClick(e) {
     }
   }
   seek(at);
-  if (y >= Y_CLIP) {
+  if (y >= Y_CLIP && y < Y_LANE - 2) {
     // Кесілмеген жерді басса, сол бөлік таңдалады. Кесілген жерде оң жақта «Қайтару» шығады.
     const p = pieceAt(at);
     if (p) showPiece(p);

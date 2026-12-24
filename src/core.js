@@ -3,12 +3,13 @@ import { getLang, t } from '../i18n.js';
 
 export const $ = (id) => document.getElementById(id);
 export const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
-// Таймлайнның қабаттары (жоғарыдан төмен): уақыт белгілері, мәтін жолағы, субтитр жолағы, кадрлар, дауыс толқыны.
-export const TL = { ruler: 16, lane: 22, thumb: 44, wave: 22 };
-export const Y_LANE = TL.ruler;
-export const Y_CLIP = Y_LANE + TL.lane * 2 + 4;
+// Таймлайнның қабаттары (жоғарыдан төмен): уақыт белгілері, видео жолағы (кадрлар, дауыс толқыны),
+// мәтін жолағы, субтитр жолағы. Реті CapCut-тағыдай: видео үстінде, қосылатын нәрселер астында.
+export const TL = { ruler: 20, lane: 22, thumb: 44, wave: 20 };
+export const Y_CLIP = TL.ruler;
 export const Y_WAVE = Y_CLIP + TL.thumb;
-export const TLH = Y_WAVE + TL.wave + 6; // 136 px, styles.css-тегі .tlw биіктігімен бірдей
+export const Y_LANE = Y_WAVE + TL.wave + 4;
+export const TLH = Y_LANE + TL.lane * 2 + 4; // 136 px, styles.css-тегі .tlw биіктігімен бірдей
 export const FADE = 0.004; // кескен жерде шертпе болмас үшін дыбысты 4 мс-те өшіріп-қосамыз
 
 export const S = {

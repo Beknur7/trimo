@@ -79,15 +79,12 @@
         <button class="ic" id="back" aria-label="Жабу" data-i18n-aria="back">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"/></svg>
         </button>
-        <button class="ic ic-h" id="undo" type="button" disabled aria-label="Артқа қайтару" data-i18n-aria="undo">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 L4.5 10.5 L9 15 M4.5 10.5 H14 A5 5 0 0 1 14 20.5 H11"/></svg>
-        </button>
-        <button class="ic ic-h" id="redo" type="button" disabled aria-label="Қайта жасау" data-i18n-aria="redo">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 L19.5 10.5 L15 15 M19.5 10.5 H10 A5 5 0 0 0 10 20.5 H13"/></svg>
-        </button>
       </div>
-      <span class="chip" id="res"></span>
-      <button class="btn-save" id="save" data-i18n="save">Сақтау</button>
+      <span></span>
+      <div class="top-r">
+        <span class="chip" id="res"></span>
+        <button class="btn-save" id="save" data-i18n="save">Сақтау</button>
+      </div>
     </header>
 
     <div class="stage" id="stage">
@@ -97,12 +94,19 @@
     </div>
 
     <div class="bar-row">
-      <span class="bar-t"><b id="t-now">0:00</b><i>/</i><span id="t-new"></span><s id="t-old"></s></span>
+      <span class="bar-l"><button class="pill" id="cut-tog" type="button" hidden></button></span>
       <button class="ic play" id="play" aria-label="Ойнату">
         <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 V19 L19.5 12 Z"/></svg>
         <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5 H10.5 V19 H7.5 Z M13.5 5 H16.5 V19 H13.5 Z"/></svg>
       </button>
-      <span class="bar-r"><button class="pill" id="cut-tog" type="button" hidden></button></span>
+      <span class="bar-r">
+        <button class="ic ic-h" id="undo" type="button" disabled aria-label="Артқа қайтару" data-i18n-aria="undo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 L4.5 10.5 L9 15 M4.5 10.5 H14 A5 5 0 0 1 14 20.5 H11"/></svg>
+        </button>
+        <button class="ic ic-h" id="redo" type="button" disabled aria-label="Қайта жасау" data-i18n-aria="redo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 L19.5 10.5 L15 15 M19.5 10.5 H10 A5 5 0 0 0 10 20.5 H13"/></svg>
+        </button>
+      </span>
     </div>
 
     <div class="tlw">
@@ -110,9 +114,10 @@
         <div class="tl-in" id="tl-in">
           <canvas id="tlc"></canvas>
           <div class="tl-sel" id="tl-sel" hidden><i class="h h-l" data-h="l"></i><i class="h h-r" data-h="r"></i></div>
-          <div class="tl-clip" id="tl-clip" hidden><i class="g g-l" data-h="l"></i><i class="g g-r" data-h="r"></i></div>
+          <div class="tl-clip" id="tl-clip" hidden><b class="tl-len" id="cl-len"></b><i class="g g-l" data-h="l"></i><i class="g g-r" data-h="r"></i></div>
         </div>
       </div>
+      <span class="tl-time"><b id="t-now">0:00</b><i>/</i><span id="t-new"></span><s id="t-old"></s></span>
       <i class="head" aria-hidden="true"></i>
     </div>
 
@@ -129,6 +134,10 @@
         <button class="blk" id="tab-text" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 V5 H19 V7 M12 5 V19 M9 19 H15"/></svg>
           <span data-i18n="text">Мәтін</span>
+        </button>
+        <button class="blk" id="tab-sub" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M7 11.5 H11 M13.5 11.5 H17 M7 15 H9.5 M12 15 H17"/></svg>
+          <span data-i18n="subs">Субтитр</span>
         </button>
       </nav>
 
@@ -155,7 +164,6 @@
         <div class="blks">
           <button class="blk" id="cl-split" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 V21 M8 7 H4.5 V17 H8 M16 7 H19.5 V17 H16"/></svg><span data-i18n="split">Бөлу</span></button>
           <button class="blk" id="cl-del" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M10 7 V5 H14 V7 M7 7 L8 19 H16 L17 7 M10.5 10.5 V15.5 M13.5 10.5 V15.5"/></svg><span data-i18n="clip.del">Өшіру</span></button>
-          <span class="tool-note" id="cl-len" aria-live="polite"></span>
         </div>
       </div>
 

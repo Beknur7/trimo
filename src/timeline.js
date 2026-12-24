@@ -12,6 +12,8 @@ const UI_FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, s
 let hatch = null;
 let hatch2 = null;
 export let padW = 0;
+// Бос жолақтағы «+ Мәтін қосу» жазуының экрандағы орны (жолақта бірдеңе болса null).
+export const laneAdd = { text: null, sub: null };
 function stripes(color) {
   const p = document.createElement('canvas');
   p.width = p.height = 8;
@@ -29,7 +31,7 @@ function stripes(color) {
 
 export function readColors() {
   const cs = getComputedStyle(document.documentElement);
-  for (const k of ['bg', 'surface', 'stage', 'ink', 'ink2', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
+  for (const k of ['bg', 'surface', 'raise', 'stage', 'ink', 'ink2', 'ink3', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
   hatch = stripes(C.accent);
   hatch2 = stripes(C.retake);
 }
@@ -122,16 +124,18 @@ export function draw() {
   ['text', 'sub'].forEach((kind, li) => {
     const y = Y_LANE + li * TL.lane + 1;
     const list = kind === 'sub' ? S.subs.lines : S.texts;
-    ctx.globalAlpha = 0.4;
-    ctx.fillStyle = C.line;
+    ctx.globalAlpha = list.length ? 0.4 : 0.75;
+    ctx.fillStyle = list.length ? C.line : C.raise;
     rr(x0, y, x1 - x0, bh, 5);
     ctx.fill();
     ctx.globalAlpha = 1;
+    laneAdd[kind] = null;
     if (!list.length) {
-      ctx.fillStyle = C.ink2;
-      ctx.globalAlpha = 0.75;
-      ctx.fillText(t(kind === 'sub' ? 'subs' : 'text'), x0 + 8, y + bh / 2 + 0.5);
-      ctx.globalAlpha = 1;
+      // Бос жолақта не қосылатыны жазылып тұрады, сол жазуды басса қосады.
+      const label = '+  ' + t(kind === 'sub' ? 'tx.auto' : 'tl.text');
+      ctx.fillStyle = C.ink3;
+      ctx.fillText(label, x0 + 9, y + bh / 2 + 0.5);
+      laneAdd[kind] = { x: x0, w: Math.ceil(ctx.measureText(label).width) + 22 };
       return;
     }
     for (const it of list) {

@@ -101,6 +101,7 @@ $('retakes').addEventListener('change', (e) => {
 buildStyleUi();
 $('tab-cut').addEventListener('click', () => openTool('cut'));
 $('tab-text').addEventListener('click', () => openTool('text'));
+$('tab-sub').addEventListener('click', () => { v.pause(); openTool('sub'); });
 $('tab-split').addEventListener('click', splitHere);
 $('cl-split').addEventListener('click', splitHere);
 $('cl-del').addEventListener('click', deletePiece);
