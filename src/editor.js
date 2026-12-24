@@ -1,6 +1,7 @@
 // Редактордың өзегі: бастау, кесінділерді есептеу (paint, rebuild), санақ, батырмалардың күйі.
 import { t } from '../i18n.js';
 import { $, activeCuts, fmt, fmtSec, outDuration, S, show, T, tl } from './core.js';
+import { fxOff } from './fx.js';
 import { lookOff } from './look.js';
 import { soundOff } from './voice.js';
 import { maybeTour } from './tour.js';
@@ -33,6 +34,7 @@ export function startEditor() {
   S.look = lookOff();
   S.sound = soundOff();
   S.trackSel = null;
+  S.fx = fxOff();
   S.pics = [];
   S.picSel = null;
   $('editor').classList.remove('is-full');

@@ -435,3 +435,8 @@ label.blk { cursor: pointer; }
 #sh-mix .range input, .range-v input { flex: 1; }
 .range-v { margin: 14px 0 8px; }
 .range-v b { min-width: 44px; text-align: right; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Эффект парағы. */
+.fxs { margin-top: 10px; margin-bottom: 12px; }
+.chips.fxs button { min-height: 40px; font-size: 13px; padding: 0 13px; }
+#fx-hint { margin: 8px 0 0; }

@@ -1,5 +1,6 @@
 // Фильтр, пресет және баптау: видеоның түсі. Күйі S.look, салуы grade.js арқылы.
-import { $, S } from './core.js';
+import { $, S, T } from './core.js';
+import { fxOn, fxParams } from './fx.js';
 import { makeGrader } from './grade.js';
 import { v } from './play.js';
 
@@ -50,6 +51,16 @@ export function lookParams(look = S.look) {
   return any ? p : null;
 }
 
+// Кадрға қолданылатынның бәрі: түс (фильтр, баптау) мен fx.js-тегі эффект, өту, маска. tl: таймлайн сәті.
+export function frameParams(tl) {
+  const p = lookParams();
+  const f = fxParams(tl);
+  if (!p && !f) return null;
+  const out = { ...p, ...f };
+  out.vig = ((p && p.vig) || 0) + ((f && f.vig) || 0); // виньетка екеуінде де бар: қосылады
+  return out;
+}
+
 // ---------- Алдын ала көру ----------
 // Видеоның үстінде тұрған #gl canvas-қа боялған кадр салынады. Түр таңдалмаса, canvas жасырулы, ештеңе есептелмейді.
 
@@ -59,7 +70,7 @@ let boxKey = '';
 
 export function drawLook(ox, oy, w, h) {
   const cv = $('gl');
-  const p = lookParams();
+  const p = frameParams(T.scrub);
   if (!p) {
     if (!cv.hidden) cv.hidden = true;
     prevKey = '';
@@ -87,12 +98,13 @@ export function drawLook(ox, oy, w, h) {
 }
 
 // ---------- Сақтау ----------
-// Сақтауда әр кадр алдымен кәдімгідей салынады, сосын осы функция оны бояп, орнына қайта салады.
+// Сақтауда әр кадр алдымен кәдімгідей салынады, сосын осы функция оны өңдеп, орнына қайта салады (tl: кадрдың таймлайн сәті).
 export function makeLookPass(w, h) {
-  const p = lookParams();
-  if (!p) return null;
+  if (!lookParams() && !fxOn()) return null;
   const g = makeGrader(Object.assign(document.createElement('canvas'), { width: w, height: h }));
-  return g && ((ctx, frame) => {
+  return g && ((ctx, frame, tl) => {
+    const p = frameParams(tl);
+    if (!p) return;
     g.draw(frame, p);
     ctx.drawImage(g.canvas, 0, 0);
   });

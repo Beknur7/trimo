@@ -11,6 +11,7 @@ import { neighbour, placeClip } from './pieces.js';
 import { placeSel, selItem } from './selbar.js';
 import { stopDemo } from './soundplay.js';
 import { fillMix, fillSounds, fillVol } from './soundui.js';
+import { fillFx } from './fxui.js';
 import { fillLook } from './lookui.js';
 import { fillShade } from './shade.js';
 import { fillSubPanel } from './subtitles.js';
@@ -40,6 +41,8 @@ export function refreshUi() {
   $('p-pic').hidden = S.tab !== 'pic';
   $('sh-snd').hidden = S.sheet !== 'snd';
   if (S.sheet === 'snd') fillSounds(); else stopDemo();
+  $('sh-fx').hidden = S.sheet !== 'fx';
+  if (S.sheet === 'fx') fillFx();
   $('sh-mix').hidden = S.sheet !== 'mix';
   if (S.sheet === 'mix') fillMix();
   $('sh-vol').hidden = S.sheet !== 'vol';

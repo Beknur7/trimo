@@ -142,7 +142,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
 
     const cv = 'OffscreenCanvas' in window ? new OffscreenCanvas(size.w, size.h) : Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
     const g = cv.getContext('2d', { alpha: false });
-    const lookPass = makeLookPass(size.w, size.h); // фильтр не баптау қойылса, әр кадр боялады
+    const lookPass = makeLookPass(size.w, size.h); // фильтр, эффект, өту не маска қойылса, әр кадр шейдерден өтеді
 
     let vCodec = 'avc';
     if (!(await canEncodeVideo('avc', { width: size.w, height: size.h, quality: QUALITY_HIGH }))) {
@@ -192,7 +192,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           g.fillStyle = '#000';
           g.fillRect(0, 0, size.w, size.h);
           sample.drawWithFit(g, { fit: 'contain' });
-          if (lookPass) lookPass(g, cv);
+          if (lookPass) lookPass(g, cv, run.tl + (from - run.in));
           if (S.pics.length) drawPics(g, size.w, size.h, run.tl + (from - run.in));
           drawShade(g, size.w, size.h);
           if (texts.length) drawTexts(g, size.w, size.h, texts, run.tl + (from - run.in));

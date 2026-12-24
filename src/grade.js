@@ -2,19 +2,39 @@
 // Алдын ала көру мен сақтау осы бір шейдерді қолданады, сондықтан екеуі бірдей шығады.
 
 // ---------- Шейдер ----------
-// rect: видеоның кадр ішіндегі орны (сыймаған жері қара). Қалғаны look.js-тегі параметрлер.
+// rect: видеоның кадр ішіндегі орны (сыймаған жері қара). Түс параметрлері look.js-тен, эффект, өту және маска fx.js-тен келеді.
 
 const VS = 'attribute vec2 p; varying vec2 uv; void main() { uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }';
-const FS = `precision mediump float;
+// Реті: кадрды жылжыту (zoom, shift, rot) → түс ығысуы мен бұлдыр → түс өңдеу → түйір, жолақ, жарқыл, қараңғылау → кино жолағы → маска.
+const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
 varying vec2 uv;
 uniform sampler2D tex;
 uniform vec4 rect;
 uniform float bright, contrast, sat, warm, tint, fade, vig;
 uniform vec3 lo, hi;
+uniform float zoom, shx, shy, rot, rgb, blur, grain, seed, scan, flash, dim, bars, mshape, msize, aspect;
 const vec3 L = vec3(0.2126, 0.7152, 0.0722);
+vec3 pick(vec2 p) {
+  vec2 q = (p - rect.xy) / rect.zw;
+  return (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0 || q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) ? vec3(0.0) : texture2D(tex, q).rgb;
+}
 void main() {
-  vec2 q = (uv - rect.xy) / rect.zw;
-  vec3 c = (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) ? vec3(0.0) : texture2D(tex, q).rgb;
+  vec2 p = uv - 0.5;
+  p.x *= aspect;
+  float cs = cos(rot), sn = sin(rot);
+  p = vec2(p.x * cs - p.y * sn, p.x * sn + p.y * cs);
+  p.x /= aspect;
+  p = p / zoom + 0.5 + vec2(shx, shy);
+  vec3 c = pick(p);
+  if (rgb > 0.0) { c.r = pick(p + vec2(rgb, 0.0)).r; c.b = pick(p - vec2(rgb, 0.0)).b; }
+  if (blur > 0.0) {
+    vec2 d = (p - 0.5) * blur;
+    c = (c + pick(p - d) + pick(p - d * 2.0) + pick(p + d) + pick(p + d * 2.0)) / 5.0;
+  }
   c += bright;
   c = (c - 0.5) * (1.0 + contrast) + 0.5;
   c.r += warm * 0.09 - tint * 0.03;
@@ -23,13 +43,31 @@ void main() {
   float l = dot(c, L);
   c = mix(vec3(l), c, 1.0 + sat);
   l = clamp(dot(c, L), 0.0, 1.0);
-  float d = (1.0 - l) * (1.0 - l);
-  c += lo * d + hi * l * l;
-  c += fade * 0.3 * d;
+  float d2 = (1.0 - l) * (1.0 - l);
+  c += lo * d2 + hi * l * l;
+  c += fade * 0.3 * d2;
   c *= 1.0 - vig * smoothstep(0.3, 0.8, distance(uv, vec2(0.5)));
+  if (grain > 0.0) c += (fract(sin(dot(uv * 431.0 + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * grain;
+  c *= 1.0 - scan * (0.5 + 0.5 * sin(uv.y * 1130.0));
+  c = mix(c, vec3(1.0), flash) * (1.0 - dim);
+  if (uv.y < bars || uv.y > 1.0 - bars) c = vec3(0.0);
+  if (mshape > 0.5) {
+    vec2 m = (uv - 0.5) * vec2(aspect, 1.0);
+    float e;
+    if (mshape < 1.5) {
+      e = length(m) - 0.5 * msize * min(aspect, 1.0);
+    } else {
+      vec2 hs = mshape < 2.5 ? vec2(aspect, 1.0) * 0.5 * msize : vec2(aspect * (0.25 + 0.25 * msize), 0.3 * msize);
+      float r = 0.05 * min(aspect, 1.0);
+      vec2 q = abs(m) - (hs - r);
+      e = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    }
+    c *= 1.0 - smoothstep(-0.003, 0.003, e);
+  }
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
-const FLOATS = ['bright', 'contrast', 'sat', 'warm', 'tint', 'fade', 'vig'];
+const FLOATS = ['bright', 'contrast', 'sat', 'warm', 'tint', 'fade', 'vig', 'shx', 'shy', 'rot', 'rgb', 'blur', 'grain', 'seed', 'scan', 'flash', 'dim', 'bars', 'mshape'];
+const ONES = ['zoom', 'msize', 'aspect']; // берілмесе 1 болатындар
 
 // Берілген canvas-қа сурет салатын бояғыш жасайды. WebGL жоқ болса null қайтарады.
 export function makeGrader(canvas) {
@@ -39,6 +77,7 @@ export function makeGrader(canvas) {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
     gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('shader', gl.getShaderInfoLog(s));
     return s;
   };
   const prog = gl.createProgram();
@@ -56,7 +95,7 @@ export function makeGrader(canvas) {
   for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   const U = {};
-  for (const n of [...FLOATS, 'lo', 'hi', 'rect']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of [...FLOATS, ...ONES, 'lo', 'hi', 'rect']) U[n] = gl.getUniformLocation(prog, n);
   let scratch = null;
 
   return {
@@ -76,6 +115,7 @@ export function makeGrader(canvas) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scratch);
       }
       for (const n of FLOATS) gl.uniform1f(U[n], p[n] || 0);
+      for (const n of ONES) gl.uniform1f(U[n], p[n] || 1);
       gl.uniform3fv(U.lo, p.lo || [0, 0, 0]);
       gl.uniform3fv(U.hi, p.hi || [0, 0, 0]);
       gl.uniform4fv(U.rect, rect);

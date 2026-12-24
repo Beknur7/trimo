@@ -22,6 +22,7 @@ import { clearSubs, removeLine, runSubs, stepSub, stopSubs } from './src/subtitl
 import { buildShadeUi } from './src/shade.js';
 import { addPicFile, copyPic, nextShape, removePic } from './src/pics.js';
 import { buildLookUi, openLook } from './src/lookui.js';
+import { buildFxUi } from './src/fxui.js';
 import { startTour } from './src/tour.js';
 import { ovBoxes } from './src/overlay.js';
 import { openExport, runExport } from './src/export.js';
@@ -154,6 +155,10 @@ $('pc-del').addEventListener('click', () => { removePic(); refreshUi(); commit()
 buildLookUi();
 $('tab-look').addEventListener('click', () => { closeTool(); S.sheet = 'look'; openLook(); refreshUi(); });
 $('lk-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
+// Эффект: видеоға қозғалыс пен көңіл-күй, видеолар арасындағы өту, маска.
+buildFxUi();
+$('tab-fx').addEventListener('click', () => { closeTool(); S.sheet = 'fx'; refreshUi(); });
+$('fx-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
 // Дыбыс: музыка, эффект, өз файлың, дауыс өңдеу; таңдалған дыбыс жолының құралдары.
 buildSoundUi();
 $('tab-sound').addEventListener('click', () => openTool('sound'));

@@ -164,6 +164,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9.5" r="5"/><circle cx="15" cy="9.5" r="5"/><circle cx="12" cy="14.5" r="5"/></svg>
           <span data-i18n="look">Фильтр</span>
         </button>
+        <button class="blk" id="tab-fx" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 L13.8 9.2 L19.5 11 L13.8 12.8 L12 18.5 L10.2 12.8 L4.5 11 L10.2 9.2 Z M18.5 15.5 V20 M16.2 17.8 H20.8"/></svg>
+          <span data-i18n="vfx">Эффект</span>
+        </button>
       </nav>
 
       <div class="tool" id="p-cut" hidden>
@@ -292,6 +296,24 @@
         </div>
         <p class="hint" data-i18n="st.hint">Видеодағы мәтіннің бұрышындағы нүктені тартсаң да өзгереді.</p>
       </div>
+    </div>
+
+    <div class="sheet" id="sh-fx" hidden>
+      <div class="sh-h">
+        <div class="sh-tabs" id="fx-tabs" role="tablist" aria-label="Эффект" data-i18n-aria="vfx">
+          <button type="button" role="tab" data-tab="fx" data-i18n="vfx">Эффект</button>
+          <button type="button" role="tab" data-tab="trans" data-i18n="vfx.trans">Өту</button>
+          <button type="button" role="tab" data-tab="mask" data-i18n="vfx.mask">Маска</button>
+        </div>
+        <button class="ic ic-ok" id="fx-ok" type="button" aria-label="Дайын" data-i18n-aria="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg></button>
+      </div>
+      <div class="chips fxs" id="fx-list" role="group" aria-label="Эффект" data-i18n-aria="vfx"></div>
+      <div class="range" id="fx-range">
+        <label for="fx-val" id="fx-lo"></label>
+        <input id="fx-val" type="range" min="0" max="100" step="1" value="70">
+        <span aria-hidden="true" id="fx-hi"></span>
+      </div>
+      <p class="hint" id="fx-hint" data-i18n="vfx.hint" hidden>Өту видеолар түйіскен жерге қойылады. Әзірге бір ғана видео тұр: «+» арқылы тағы біреуін қос.</p>
     </div>
 
     <div class="sheet" id="sh-snd" hidden>

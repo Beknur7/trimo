@@ -85,93 +85,64 @@ export function draw() {
   }
   ctx.textAlign = 'left';
 
-  // Мәтін мен субтитр жолақтары.
+  // Жолақтар: мәтін, субтитр, сосын (бірдеңе қосылса) фото мен дыбыс.
   ctx.font = '600 12px ' + UI_FONT;
   const bh = TL.lane - 3;
-  ['text', 'sub'].forEach((kind, li) => {
-    const y = Y_LANE + li * TL.lane + 1;
-    const list = kind === 'sub' ? S.subs.lines : S.texts;
-    ctx.globalAlpha = list.length ? 0.4 : 0.75;
-    ctx.fillStyle = list.length ? C.line : C.raise;
+  const laneY = (kind) => Y_LANE + lanes().indexOf(kind) * TL.lane + 1;
+  const laneBg = (y, empty) => {
+    ctx.globalAlpha = empty ? 0.75 : 0.4;
+    ctx.fillStyle = empty ? C.raise : C.line;
     rr(x0, y, x1 - x0, bh, 5);
     ctx.fill();
     ctx.globalAlpha = 1;
+  };
+  // Бір жолақша: on болса таңдалған түспен, жазуы жолақшадан шықпайды.
+  const bar = (it, y, on, fill, ink, label, gap = 0) => {
+    const a = t2x(it.start), b = t2x(it.end);
+    if (b <= 0 || a >= w) return;
+    const bw = Math.max(8, b - a - gap);
+    ctx.fillStyle = on ? C['accent-soft'] : C[fill];
+    rr(a, y, bw, bh, 5);
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(a + 4, y, Math.max(0, bw - 8), bh);
+    ctx.clip();
+    ctx.fillStyle = on ? C.ink : C[ink];
+    ctx.fillText(label, Math.max(a, 0) + 7, y + bh / 2 + 0.5);
+    ctx.restore();
+  };
+  for (const kind of ['text', 'sub']) {
+    const y = laneY(kind);
+    const sub = kind === 'sub';
+    const list = sub ? S.subs.lines : S.texts;
+    laneBg(y, !list.length);
     laneAdd[kind] = null;
     if (!list.length) {
       // Бос жолақта не қосылатыны жазылып тұрады, сол жазуды басса қосады.
-      const label = '+  ' + t(kind === 'sub' ? 'tx.auto' : 'tl.text');
+      const label = '+  ' + t(sub ? 'tx.auto' : 'tl.text');
       ctx.fillStyle = C.ink3;
       ctx.fillText(label, x0 + 11, y + bh / 2 + 0.5);
       laneAdd[kind] = { x: x0, w: Math.ceil(ctx.measureText(label).width) + 28 };
-      return;
+      continue;
     }
     for (const it of list) {
-      const a = t2x(it.start), b = t2x(it.end);
-      if (b <= 0 || a >= w) continue;
-      const on = kind === 'sub' ? it.id === S.subSel && S.tab === 'sub' : it.id === S.sel && S.tab === 'text';
-      const bw = Math.max(6, b - a - (kind === 'sub' ? 1.5 : 0));
-      ctx.fillStyle = on ? C['accent-soft'] : kind === 'sub' ? C.sub : C.bar;
-      rr(a, y, bw, bh, 5);
-      ctx.fill();
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(a + 4, y, Math.max(0, bw - 8), bh);
-      ctx.clip();
-      ctx.fillStyle = on ? C.ink : kind === 'sub' ? C['sub-ink'] : C['bar-ink'];
-      ctx.fillText(it.text.split('\n')[0], Math.max(a, 0) + 7, y + bh / 2 + 0.5);
-      ctx.restore();
-    }
-  });
-
-  // Дыбыс жолағы: музыка тұтас жолақ болып, эффектілер оның үстінен шағын белгі болып салынады.
-  // Фото жолағы.
-  if (S.pics.length) {
-    const y = Y_LANE + lanes().indexOf('pic') * TL.lane + 1;
-    ctx.globalAlpha = 0.4;
-    ctx.fillStyle = C.line;
-    rr(x0, y, x1 - x0, bh, 5);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    for (const it of S.pics) {
-      const a = t2x(it.start), b = t2x(it.end);
-      if (b <= 0 || a >= w) continue;
-      const on = it.id === S.picSel && S.tab === 'pic';
-      const bw = Math.max(8, b - a);
-      ctx.fillStyle = on ? C['accent-soft'] : C.pic;
-      rr(a, y, bw, bh, 5);
-      ctx.fill();
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(a + 4, y, Math.max(0, bw - 8), bh);
-      ctx.clip();
-      ctx.fillStyle = on ? C.ink : C['pic-ink'];
-      ctx.fillText('▣ ' + (it.name || t('pic')), Math.max(a, 0) + 7, y + bh / 2 + 0.5);
-      ctx.restore();
+      const on = sub ? it.id === S.subSel && S.tab === 'sub' : it.id === S.sel && S.tab === 'text';
+      bar(it, y, on, sub ? 'sub' : 'bar', sub ? 'sub-ink' : 'bar-ink', it.text.split('\n')[0], sub ? 1.5 : 0);
     }
   }
+  if (S.pics.length) {
+    const y = laneY('pic');
+    laneBg(y, false);
+    for (const it of S.pics) bar(it, y, it.id === S.picSel && S.tab === 'pic', 'pic', 'pic-ink', '▣ ' + (it.name || t('pic')));
+  }
+  // Дыбыс жолағы: музыка тұтас жолақ болып, эффектілер оның үстінен шағын белгі болып салынады.
   if (S.sound.tracks.length) {
-    const y = Y_LANE + lanes().indexOf('track') * TL.lane + 1;
-    ctx.globalAlpha = 0.4;
-    ctx.fillStyle = C.line;
-    rr(x0, y, x1 - x0, bh, 5);
-    ctx.fill();
-    ctx.globalAlpha = 1;
+    const y = laneY('track');
+    laneBg(y, false);
     for (const kind of ['music', 'sfx']) {
       for (const it of S.sound.tracks) {
-        const a = t2x(it.start), b = t2x(it.end);
-        if (it.kind !== kind || b <= 0 || a >= w) continue;
-        const on = it.id === S.trackSel && S.tab === 'track';
-        const bw = Math.max(8, b - a);
-        ctx.fillStyle = on ? C['accent-soft'] : C[kind === 'sfx' ? 'sfx' : 'snd'];
-        rr(a, y, bw, bh, 5);
-        ctx.fill();
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(a + 4, y, Math.max(0, bw - 8), bh);
-        ctx.clip();
-        ctx.fillStyle = on ? C.ink : C[kind === 'sfx' ? 'sfx-ink' : 'snd-ink'];
-        ctx.fillText('♪ ' + trackName(it), Math.max(a, 0) + 7, y + bh / 2 + 0.5);
-        ctx.restore();
+        if (it.kind === kind) bar(it, y, it.id === S.trackSel && S.tab === 'track', kind === 'sfx' ? 'sfx' : 'snd', kind === 'sfx' ? 'sfx-ink' : 'snd-ink', '♪ ' + trackName(it));
       }
     }
   }
