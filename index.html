@@ -58,6 +58,7 @@
       <button class="play" id="play" aria-label="Ойнату">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 V18.5 L19 12 Z" fill="currentColor"/></svg>
       </button>
+      <canvas id="ov" aria-hidden="true"></canvas>
     </div>
 
     <div class="times">
@@ -65,11 +66,16 @@
       <span class="times-r"><s id="t-old"></s> <b id="t-new"></b></span>
     </div>
 
-    <div class="tl" id="tl" aria-label="Таймлайн. Сызылған жер кесілетін пауза, басса қайта қосылады.">
+    <div class="tl" id="tl" aria-label="Таймлайн. Сызылған жер кесілетін пауза, басса қайта қосылады. Жоғарғы жолақта мәтіндер тұр.">
       <div class="tl-in" id="tl-in"><canvas id="tlc"></canvas></div>
     </div>
 
-    <div class="panel">
+    <div class="tabs" role="tablist" aria-label="Құралдар">
+      <button role="tab" id="tab-cut" aria-selected="true" aria-controls="p-cut">Кесу</button>
+      <button role="tab" id="tab-text" aria-selected="false" aria-controls="p-text">Мәтін</button>
+    </div>
+
+    <div class="panel" id="p-cut" role="tabpanel" aria-labelledby="tab-cut">
       <div class="panel-h">
         <span>Пауза кесу</span>
         <span class="stat" id="stat" aria-live="polite"></span>
@@ -84,6 +90,40 @@
         <input type="checkbox" id="retakes" checked>
       </label>
       <p class="hint" id="hint">Сызылған жерді бассаң, сол пауза орнында қалады.</p>
+    </div>
+
+    <div class="panel panel-text" id="p-text" role="tabpanel" aria-labelledby="tab-text" hidden>
+      <div id="tx-empty">
+        <button class="btn btn-main" id="tx-add" type="button">Мәтін қосу</button>
+        <p class="hint">Мәтін видеоның үстіне шығады. Орнын саусақпен жылжытасың.</p>
+      </div>
+      <div id="tx-edit" hidden>
+        <div class="tx-top">
+          <textarea id="tx-input" rows="1" placeholder="Мәтінді жаз" aria-label="Мәтін" autocomplete="off" autocapitalize="sentences"></textarea>
+          <button class="ic ic-line" id="tx-del" type="button" aria-label="Мәтінді жою">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M10 7 V5 H14 V7 M7 7 L8 19 H16 L17 7 M10.5 10.5 V15.5 M13.5 10.5 V15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="chips" id="tx-fonts" role="group" aria-label="Қаріп"></div>
+        <div class="tx-row">
+          <div class="seg seg-s" id="tx-styles" role="group" aria-label="Түрі"></div>
+        </div>
+        <div class="dots" id="tx-colors" role="group" aria-label="Түсі"></div>
+        <div class="range">
+          <label for="tx-size">Кіші</label>
+          <input id="tx-size" type="range" min="0" max="100" step="1" value="30">
+          <span aria-hidden="true">Үлкен</span>
+        </div>
+        <div class="tx-time">
+          <span id="tx-when"></span>
+          <div class="tx-time-b">
+            <button type="button" id="tx-from">Осы жерден</button>
+            <button type="button" id="tx-to">Осы жерге дейін</button>
+            <button type="button" id="tx-all">Бүкіл видео</button>
+          </div>
+        </div>
+        <button class="link link-c" id="tx-more" type="button">Тағы мәтін қосу</button>
+      </div>
     </div>
   </section>
 

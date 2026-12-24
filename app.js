@@ -5,11 +5,13 @@ import {
 } from './vendor/mediabunny.min.js';
 import { HOP, DB_MIN, analyzeLevels, findCuts, keptSegments } from './detect.js';
 import { SR, analyzeRetakes } from './retake.js';
+import { FONTS, COLORS, STYLES, SIZE_MIN, SIZE_MAX, family, loadFont, loadAllFonts, drawTexts } from './text.js';
 
 const $ = (id) => document.getElementById(id);
 const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
 const PAD = 16;
 const TLH = 84;
+const LANE = 26; // таймлайндағы мәтін жолағы
 const FADE = 0.004; // кескен жерде шертпе болмас үшін дыбысты 4 мс-те өшіріп-қосамыз
 
 const S = {
@@ -18,6 +20,7 @@ const S = {
   db: null, levels: null,
   cuts: [], pauses: [], retakes: [], useRetakes: true, strength: 0.5,
   outSize: null, abort: null, resultUrl: null,
+  texts: [], sel: null, tab: 'cut', nextId: 1,
 };
 
 const v = $('v');
@@ -185,11 +188,14 @@ function startEditor() {
   S.useRetakes = true;
   $('retakes').checked = true;
   $('rt-row').hidden = !S.retakes.length;
+  S.texts = [];
+  S.sel = null;
   recut();
   show('editor');
   tlIn.style.width = Math.ceil(S.duration * PPS + PAD * 2) + 'px';
   tl.scrollLeft = 0;
   readColors();
+  setTab('cut');
   setPlaying(false);
   draw();
 }
@@ -206,6 +212,7 @@ function rebuild() {
   const ps = S.pauses.filter((p) => !live.some((r) => p.start < r.end && p.end > r.start));
   S.cuts = [...ps, ...rt].sort((a, b) => a.start - b.start);
   refreshStats();
+  refreshWhen();
 }
 
 function refreshStats() {
@@ -264,6 +271,7 @@ function tick() {
     }
     $('t-now').textContent = fmt(outTime(t));
     draw();
+    drawOverlay();
   }
   requestAnimationFrame(tick);
 }
@@ -299,19 +307,20 @@ function draw() {
   if (!S.db) return;
   const w = tl.clientWidth;
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(TLH * dpr)) {
+  const H = TLH + laneH;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(H * dpr)) {
     canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(TLH * dpr);
+    canvas.height = Math.round(H * dpr);
     canvas.style.width = w + 'px';
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, TLH);
+  ctx.clearRect(0, 0, w, H);
 
   const sx = tl.scrollLeft;
   const t2x = (t) => t * PPS + PAD - sx;
   const x0 = Math.max(0, t2x(0));
   const x1 = Math.min(w, t2x(S.duration));
-  const top = 6, h = 58, mid = top + h / 2;
+  const top = 6 + laneH, h = 58, mid = top + h / 2;
 
   ctx.fillStyle = C.surface;
   ctx.fillRect(x0, top, x1 - x0, h);
@@ -363,10 +372,35 @@ function draw() {
   const s1 = Math.min(Math.floor(S.duration), Math.ceil((sx + w) / PPS));
   for (let s = s0; s <= s1; s++) {
     const x = t2x(s);
-    if (s % 5 === 0) ctx.fillText(fmt(s), x + 3, TLH - 4);
+    if (s % 5 === 0) ctx.fillText(fmt(s), x + 3, H - 4);
     ctx.globalAlpha = s % 5 === 0 ? 0.8 : 0.35;
     ctx.fillRect(x, top + h + 2, 1, s % 5 === 0 ? 7 : 4);
     ctx.globalAlpha = 1;
+  }
+
+  // Мәтін жолағы.
+  if (laneH) {
+    ctx.font = '600 11px Onest, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    const bh = laneH - 6;
+    for (const it of S.texts) {
+      const a = t2x(it.start), b = t2x(it.end);
+      if (b <= 0 || a >= w) continue;
+      const on = it.id === S.sel && S.tab === 'text';
+      const bw = Math.max(8, b - a);
+      ctx.fillStyle = on ? C.ink : C.line;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(a, 4, bw, bh, 6); else ctx.rect(a, 4, bw, bh);
+      ctx.fill();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(a + 4, 4, Math.max(0, bw - 8), bh);
+      ctx.clip();
+      ctx.fillStyle = on ? C.surface : C.ink;
+      ctx.fillText(it.text.split('\n')[0], Math.max(a, 0) + 7, 4 + bh / 2 + 0.5);
+      ctx.restore();
+    }
+    ctx.textBaseline = 'alphabetic';
   }
 
   // Ойнатқыш сызығы.
@@ -382,6 +416,15 @@ function onTimelineClick(e) {
   const r = tl.getBoundingClientRect();
   const t = (e.clientX - r.left + tl.scrollLeft - PAD) / PPS;
   const slack = 7 / PPS;
+  if (laneH && e.clientY - r.top < laneH + 2) {
+    const it = S.texts.find((k) => t >= k.start - slack && t <= k.end + slack);
+    if (it) {
+      if (v.currentTime < it.start || v.currentTime >= it.end) v.currentTime = it.start + 0.01;
+      selectText(it.id);
+      draw();
+      return;
+    }
+  }
   const hits = S.cuts.filter((k) => t >= k.start - slack && t <= k.end + slack);
   const c = hits.find((k) => k.kind === 'pause') || hits[0];
   if (c) {
@@ -392,6 +435,258 @@ function onTimelineClick(e) {
   }
   draw();
 }
+
+// ---------- Мәтін ----------
+
+const ov = $('ov');
+const og = ov.getContext('2d');
+let laneH = 0;
+let ovBoxes = [];
+let ovRect = { ox: 0, oy: 0, k: 1 };
+let drag = null;
+let tapDown = false;
+let snapX = false;
+let fontsAsked = false;
+const COLOR_NAMES = ['Ақ', 'Қара', 'Сары', 'Қызыл', 'Жасыл', 'Көк', 'Қызғылт'];
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+function selText() { return S.texts.find((x) => x.id === S.sel) || null; }
+
+function layoutTimeline() {
+  laneH = S.texts.length || S.tab === 'text' ? LANE : 0;
+  const h = TLH + laneH + 'px';
+  tl.style.height = h;
+  tlIn.style.height = h;
+  canvas.style.height = h;
+}
+
+function setTab(tab) {
+  S.tab = tab;
+  $('tab-cut').setAttribute('aria-selected', String(tab === 'cut'));
+  $('tab-text').setAttribute('aria-selected', String(tab === 'text'));
+  $('p-cut').hidden = tab !== 'cut';
+  $('p-text').hidden = tab !== 'text';
+  if (tab === 'text' && !fontsAsked) {
+    fontsAsked = true;
+    loadAllFonts();
+  }
+  layoutTimeline();
+  fillTextPanel();
+  draw();
+}
+
+function selectText(id) {
+  S.sel = id;
+  if (S.tab !== 'text') setTab('text');
+  else fillTextPanel();
+}
+
+function addText() {
+  v.pause();
+  const prev = selText() || S.texts[S.texts.length - 1];
+  const start = clamp(v.currentTime || 0, 0, Math.max(0, S.duration - 0.3));
+  const end = Math.min(S.duration, start + 3);
+  const busy = S.texts.filter((x) => x.start < end && x.end > start).length;
+  const item = {
+    id: S.nextId++, text: 'Мәтін',
+    font: prev ? prev.font : 'montserrat',
+    size: prev ? prev.size : 0.085,
+    color: prev ? prev.color : '#FFFFFF',
+    style: prev ? prev.style : 'shadow',
+    x: 0.5, y: clamp(0.72 - busy * 0.12, 0.12, 0.88),
+    start, end,
+  };
+  S.texts.push(item);
+  loadFont(item.font).catch(() => {});
+  layoutTimeline();
+  selectText(item.id);
+  const input = $('tx-input');
+  input.focus();
+  input.select();
+  draw();
+}
+
+function removeText() {
+  S.texts = S.texts.filter((x) => x.id !== S.sel);
+  S.sel = null;
+  layoutTimeline();
+  fillTextPanel();
+  draw();
+}
+
+function buildTextUi() {
+  const fonts = $('tx-fonts');
+  for (const f of FONTS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = f.key;
+    b.textContent = f.name;
+    b.style.fontFamily = `"${family(f.key)}", var(--sans)`;
+    b.style.fontWeight = f.weight;
+    b.addEventListener('click', () => {
+      const it = selText();
+      if (!it) return;
+      it.font = f.key;
+      loadFont(f.key).catch(() => {});
+      fillTextPanel();
+    });
+    fonts.appendChild(b);
+  }
+  const styles = $('tx-styles');
+  for (const st of STYLES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = st.key;
+    b.textContent = st.name;
+    b.addEventListener('click', () => {
+      const it = selText();
+      if (!it) return;
+      it.style = st.key;
+      fillTextPanel();
+    });
+    styles.appendChild(b);
+  }
+  const colors = $('tx-colors');
+  COLORS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = c;
+    b.style.setProperty('--c', c);
+    b.setAttribute('aria-label', COLOR_NAMES[i]);
+    b.addEventListener('click', () => {
+      const it = selText();
+      if (!it) return;
+      it.color = c;
+      fillTextPanel();
+    });
+    colors.appendChild(b);
+  });
+}
+
+function fillTextPanel() {
+  const it = selText();
+  $('tx-empty').hidden = !!it;
+  $('tx-edit').hidden = !it;
+  if (!it) return;
+  const input = $('tx-input');
+  if (input.value !== it.text) input.value = it.text;
+  for (const b of $('tx-fonts').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.font));
+  for (const b of $('tx-styles').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.style));
+  for (const b of $('tx-colors').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.color));
+  $('tx-size').value = String(Math.round(((it.size - SIZE_MIN) / (SIZE_MAX - SIZE_MIN)) * 100));
+  refreshWhen();
+}
+
+function refreshWhen() {
+  const it = selText();
+  if (!it) return;
+  const a = outTime(it.start), b = outTime(it.end);
+  $('tx-when').textContent = b - a < 0.05
+    ? 'Бұл аралық толық кесілген, мәтін көрінбейді.'
+    : `${fmt(a)} – ${fmt(b)} аралығында, ${fmtSec(b - a)} көрінеді`;
+}
+
+function setRange(which) {
+  const it = selText();
+  if (!it) return;
+  const t = clamp(v.currentTime || 0, 0, S.duration);
+  if (which === 'all') {
+    it.start = 0;
+    it.end = S.duration;
+  } else if (which === 'from') {
+    it.start = Math.min(t, S.duration - 0.3);
+    if (it.end < it.start + 0.3) it.end = Math.min(S.duration, it.start + 3);
+  } else {
+    it.end = Math.max(t, 0.3);
+    if (it.start > it.end - 0.3) it.start = Math.max(0, it.end - 3);
+  }
+  refreshWhen();
+  draw();
+}
+
+// Видео үстіндегі қабат: мәтінді көрсетеді, саусақпен жылжытуға береді.
+function drawOverlay() {
+  const st = $('stage');
+  const w = st.clientWidth, h = st.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (ov.width !== Math.round(w * dpr) || ov.height !== Math.round(h * dpr)) {
+    ov.width = Math.round(w * dpr);
+    ov.height = Math.round(h * dpr);
+  }
+  og.setTransform(1, 0, 0, 1, 0, 0);
+  og.clearRect(0, 0, ov.width, ov.height);
+  if (!S.width || !w || !h) { ovBoxes = []; return; }
+  const k = Math.min(w / S.width, h / S.height);
+  const ox = (w - S.width * k) / 2, oy = (h - S.height * k) / 2;
+  ovRect = { ox, oy, k };
+  if (!S.texts.length) { ovBoxes = []; return; }
+  og.setTransform(dpr * k, 0, 0, dpr * k, ox * dpr, oy * dpr);
+  og.save();
+  og.beginPath();
+  og.rect(0, 0, S.width, S.height);
+  og.clip();
+  ovBoxes = drawTexts(og, S.width, S.height, S.texts, v.currentTime || 0);
+  if (S.tab === 'text') {
+    if (drag && snapX) {
+      og.fillStyle = '#F0553A';
+      og.fillRect(S.width / 2 - 1 / k, 0, 2 / k, S.height);
+    }
+    const b = ovBoxes.find((x) => x.id === S.sel);
+    if (b) {
+      const pad = 5 / k;
+      og.strokeStyle = 'rgba(0,0,0,0.5)';
+      og.lineWidth = 3 / k;
+      og.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
+      og.strokeStyle = '#FFFFFF';
+      og.lineWidth = 1.5 / k;
+      og.setLineDash([6 / k, 5 / k]);
+      og.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
+      og.setLineDash([]);
+    }
+  }
+  og.restore();
+}
+
+function ovPoint(e) {
+  const r = ov.getBoundingClientRect();
+  return { x: (e.clientX - r.left - ovRect.ox) / ovRect.k, y: (e.clientY - r.top - ovRect.oy) / ovRect.k };
+}
+
+ov.addEventListener('pointerdown', (e) => {
+  drawOverlay(); // соңғы орындарын жаңартамыз
+  const p = ovPoint(e);
+  const slack = 10 / ovRect.k;
+  const hit = [...ovBoxes].reverse().find((b) => p.x >= b.x - slack && p.x <= b.x + b.w + slack && p.y >= b.y - slack && p.y <= b.y + b.h + slack);
+  const item = hit && S.texts.find((x) => x.id === hit.id);
+  if (!item) { tapDown = true; return; }
+  v.pause();
+  drag = { id: item.id, dx: p.x - item.x * S.width, dy: p.y - item.y * S.height, sx: e.clientX, sy: e.clientY, moved: false };
+  try { ov.setPointerCapture(e.pointerId); } catch { /* міндетті емес */ }
+  selectText(item.id);
+});
+ov.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
+  drag.moved = true;
+  const item = S.texts.find((x) => x.id === drag.id);
+  if (!item) return;
+  const p = ovPoint(e);
+  // Мәтін кадрдан шығып кетпесін.
+  const box = ovBoxes.find((b) => b.id === item.id);
+  const hw = box ? Math.min(0.5, box.w / 2 / S.width) : 0.04;
+  const hh = box ? Math.min(0.5, box.h / 2 / S.height) : 0.04;
+  let x = clamp((p.x - drag.dx) / S.width, hw, 1 - hw);
+  snapX = Math.abs(x - 0.5) < 0.025;
+  if (snapX) x = 0.5;
+  item.x = x;
+  item.y = clamp((p.y - drag.dy) / S.height, hh, 1 - hh);
+});
+ov.addEventListener('pointerup', () => {
+  if (drag) { drag = null; snapX = false; }
+  else if (tapDown) togglePlay();
+  tapDown = false;
+});
+ov.addEventListener('pointercancel', () => { drag = null; snapX = false; tapDown = false; });
 
 // ---------- 3. Сақтау ----------
 
@@ -456,7 +751,9 @@ async function runExport() {
   try { lock = await navigator.wakeLock?.request('screen'); } catch { /* міндетті емес */ }
   const t0 = performance.now();
   try {
-    const { blob, audioCodec } = await exportVideo(S.file, kept, S.outSize, S.abort.signal, (p) => setBar('ex', p));
+    const texts = S.texts.filter((x) => x.text.trim());
+    await Promise.allSettled(texts.map((x) => loadFont(x.font)));
+    const { blob, audioCodec } = await exportVideo(S.file, kept, S.outSize, S.abort.signal, (p) => setBar('ex', p), texts);
     if (S.resultUrl) URL.revokeObjectURL(S.resultUrl);
     S.resultUrl = URL.createObjectURL(blob);
     const base = S.name.replace(/\.[^.]+$/, '') || 'video';
@@ -496,7 +793,7 @@ function abortError() {
 }
 
 // Қалған бөліктерді бір өткенде оқып, жаңа MP4-ке жазады.
-async function exportVideo(file, kept, size, signal, onProgress) {
+async function exportVideo(file, kept, size, signal, onProgress, texts = []) {
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
   let started = false;
@@ -547,6 +844,7 @@ async function exportVideo(file, kept, size, signal, onProgress) {
           g.fillStyle = '#000';
           g.fillRect(0, 0, size.w, size.h);
           sample.drawWithFit(g, { fit: 'contain' });
+          if (texts.length) drawTexts(g, size.w, size.h, texts, ts);
           const dur = Math.max(0.001, Math.min(sample.duration || 1 / 30, seg.end - ts));
           const outTs = seg.out + (ts - seg.start);
           sample.close();
@@ -655,6 +953,23 @@ $('retakes').addEventListener('change', (e) => {
   rebuild();
   draw();
 });
+buildTextUi();
+$('tab-cut').addEventListener('click', () => setTab('cut'));
+$('tab-text').addEventListener('click', () => setTab('text'));
+$('tx-add').addEventListener('click', addText);
+$('tx-more').addEventListener('click', addText);
+$('tx-del').addEventListener('click', removeText);
+$('tx-input').addEventListener('input', (e) => {
+  const it = selText();
+  if (it) it.text = e.target.value;
+});
+$('tx-size').addEventListener('input', (e) => {
+  const it = selText();
+  if (it) it.size = SIZE_MIN + (Number(e.target.value) / 100) * (SIZE_MAX - SIZE_MIN);
+});
+$('tx-from').addEventListener('click', () => setRange('from'));
+$('tx-to').addEventListener('click', () => setRange('to'));
+$('tx-all').addEventListener('click', () => setRange('all'));
 $('save').addEventListener('click', openExport);
 $('ex-back').addEventListener('click', () => {
   S.abort?.abort();
@@ -665,7 +980,7 @@ $('ex-back').addEventListener('click', () => {
 $('ex-go').addEventListener('click', runExport);
 $('ex-stop').addEventListener('click', () => S.abort?.abort());
 document.addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && $('editor').classList.contains('is-on') && !['INPUT', 'BUTTON'].includes(e.target.tagName)) {
+  if (e.code === 'Space' && $('editor').classList.contains('is-on') && !['INPUT', 'BUTTON', 'TEXTAREA'].includes(e.target.tagName)) {
     e.preventDefault();
     togglePlay();
   }
@@ -753,4 +1068,4 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 // Сынақ үшін: жергілікті мекенжайда ғана ашық.
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab, selectText, getBoxes: () => ovBoxes };
