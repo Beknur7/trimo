@@ -6,6 +6,7 @@ import {
 import { HOP, DB_MIN, analyzeLevels, findCuts, keptSegments } from './detect.js';
 import { SR, analyzeRetakes, phrases } from './retake.js';
 import { makeChunks, alignWords, stampWords, makeLines } from './subs.js';
+import { t, getLang, setLang, onLang } from './i18n.js';
 import { FONTS, COLORS, STYLES, TEMPLATES, LOOK_RESET, SIZE_MIN, SIZE_MAX, family, loadFont, loadAllFonts, drawTexts } from './text.js';
 
 const $ = (id) => document.getElementById(id);
@@ -25,6 +26,7 @@ const S = {
   cuts: [], pauses: [], retakes: [], useRetakes: true, strength: 0.5,
   outSize: null, abort: null, resultUrl: null,
   texts: [], sel: null, nextId: 1,
+  manual: [], marks: [], piece: null, // қолмен өшірілген бөліктер, бөлу белгілері, таңдалған бөлік
   tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'text', 'sub'
   sheet: null, // астыдан шыққан парақ: null, 'style', 'write'
   pcm: null, subBusy: false, subJob: null, subSel: null,
@@ -52,11 +54,12 @@ function fmt(t) {
   const s = Math.floor(t % 60);
   return m + ':' + String(s).padStart(2, '0');
 }
+const tr = t; // fmtSec ішінде t уақытты білдіреді, сондықтан аударма функциясының екінші аты керек
 function fmtSec(t) {
-  return t.toFixed(1).replace('.', ',') + ' сек';
+  return t.toFixed(1).replace('.', getLang() === 'en' ? '.' : ',') + ' ' + tr('sec');
 }
 function fmtSize(bytes) {
-  return (bytes / 1048576).toFixed(1).replace('.', ',') + ' МБ';
+  return (bytes / 1048576).toFixed(1).replace('.', getLang() === 'en' ? '.' : ',') + ' ' + t('mb');
 }
 function even(n) { return Math.max(2, Math.round(n / 2) * 2); }
 function activeCuts() { return S.cuts.filter((c) => c.on); }
@@ -90,16 +93,16 @@ async function openFile(file) {
     input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
     const vt = await input.getPrimaryVideoTrack();
     const at = await input.getPrimaryAudioTrack();
-    if (!vt) throw new UserError('Бұл файлдан видео табылмады. Басқа файл таңдап көр.');
-    if (!at) throw new UserError('Бұл видеода дыбыс жоқ, сондықтан паузаны таба алмаймын.');
-    if (!(await at.canDecode())) throw new UserError('Бұл видеоның дыбыс форматын осы браузер аша алмады.');
+    if (!vt) throw new UserError(t('err.novideo'));
+    if (!at) throw new UserError(t('err.noaudio'));
+    if (!(await at.canDecode())) throw new UserError(t('err.audiofmt'));
 
     const duration = await input.computeDuration();
     const { db, pcm } = await readEnvelope(at, duration, (p) => setBar('busy', p));
 
     if (S.url) URL.revokeObjectURL(S.url);
     S.file = file;
-    S.name = file.name || 'видео';
+    S.name = file.name || t('video');
     S.url = URL.createObjectURL(file);
     S.duration = duration;
     S.width = vt.displayWidth;
@@ -118,7 +121,7 @@ async function openFile(file) {
   } catch (e) {
     console.error(e);
     show('home');
-    fail($('home-err'), e instanceof UserError ? e.message : 'Видеоны аша алмадым. Басқа файлмен көр.');
+    fail($('home-err'), e instanceof UserError ? e.message : t('err.open'));
   } finally {
     input?.dispose?.();
     $('file').value = '';
@@ -194,7 +197,10 @@ async function readEnvelope(audioTrack, duration, onProgress) {
 // ---------- 2. Редактор ----------
 
 function startEditor() {
-  $('name').textContent = S.name;
+  $('res').textContent = Math.min(S.width, S.height) ? Math.min(S.width, S.height) + 'p' : '';
+  S.manual = [];
+  S.marks = [];
+  S.piece = null;
   for (const el of [v, vb]) { el.src = S.url; el.load(); }
   primed = false;
   standbyAt = -2;
@@ -233,22 +239,29 @@ function recut() {
 // Пауза мен қайталауды бір тізімге жинайды. Қосулы қайталаудың ішіне түскен пауза бөлек көрсетілмейді.
 function rebuild() {
   const rt = S.useRetakes ? S.retakes : [];
-  const live = rt.filter((r) => r.on);
+  const live = [...rt, ...S.manual].filter((r) => r.on);
   const ps = S.pauses.filter((p) => !live.some((r) => p.start < r.end && p.end > r.start));
-  S.cuts = [...ps, ...rt].sort((a, b) => a.start - b.start);
+  S.cuts = [...ps, ...rt, ...S.manual].sort((a, b) => a.start - b.start);
   refreshStats();
+  // Кесінділер өзгерсе, таңдалған бөліктің шеті де өзгеруі мүмкін.
+  if (S.piece) {
+    S.piece = pieceAt((S.piece.start + S.piece.end) / 2);
+    if (!S.piece && S.tab === 'clip') S.tab = null;
+    refreshUi();
+  }
 }
 
 function refreshStats() {
   const on = activeCuts();
   const saved = on.reduce((a, c) => a + c.end - c.start, 0);
-  const nP = on.filter((c) => c.kind === 'pause').length;
-  const nR = on.length - nP;
+  const count = (kind) => on.filter((c) => c.kind === kind).length;
   const parts = [];
-  if (nP) parts.push(`${nP} пауза`);
-  if (nR) parts.push(`${nR} қайталау`);
-  let stat = on.length ? `${parts.join(', ')} · ${fmtSec(saved)}` : 'Ештеңе кесілмейді';
-  if (!S.cuts.length) stat = S.levels.range < 10 ? 'Анық пауза жоқ сияқты' : 'Пауза табылмады';
+  for (const [kind, key] of [['pause', 'stat.pause'], ['retake', 'stat.retake'], ['manual', 'stat.manual']]) {
+    const n = count(kind);
+    if (n) parts.push(t(key, { n }));
+  }
+  let stat = on.length ? `${parts.join(', ')} · ${fmtSec(saved)}` : t('stat.none');
+  if (!S.cuts.length) stat = S.levels.range < 10 ? t('stat.flat') : t('stat.nopause');
   $('stat').textContent = stat;
   $('t-old').textContent = on.length ? fmt(S.duration) : '';
   $('t-new').textContent = fmt(outDuration());
@@ -277,7 +290,7 @@ function seek(t) {
 
 function setPlaying(on) {
   $('play').classList.toggle('is-playing', on);
-  $('play').setAttribute('aria-label', on ? 'Тоқтату' : 'Ойнату');
+  $('play').setAttribute('aria-label', t(on ? 'pause' : 'play'));
 }
 
 // ---------- Кесілген жерде кідірмей ойнату ----------
@@ -391,7 +404,7 @@ function tick() {
       pillCut = c;
       pillOn = c ? c.on : null;
       $('cut-tog').hidden = !c;
-      if (c) $('cut-tog').textContent = c.on ? 'Қайтару' : 'Кесу';
+      if (c) $('cut-tog').textContent = t(c.on ? 'restore' : 'cut');
     }
 
     if (S.tab === 'sub' && S.subs.lines.length && !selDrag && document.activeElement !== $('wr-input')) {
@@ -411,6 +424,7 @@ function tick() {
 // ---------- Таймлайн ----------
 
 const C = {};
+const UI_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 let hatch = null;
 let hatch2 = null;
 let padW = 0;
@@ -431,7 +445,7 @@ function stripes(color) {
 
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
-  for (const k of ['bg', 'surface', 'stage', 'ink', 'ink2', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft']) C[k] = cs.getPropertyValue('--' + k).trim();
+  for (const k of ['bg', 'surface', 'stage', 'ink', 'ink2', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
   hatch = stripes(C.accent);
   hatch2 = stripes(C.retake);
 }
@@ -505,7 +519,7 @@ function draw() {
 
   // Уақыт белгілері.
   ctx.fillStyle = C.ink2;
-  ctx.font = '10px Onest, system-ui, sans-serif';
+  ctx.font = '500 9.5px ' + UI_FONT;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   const s0 = Math.max(0, Math.floor((sx - padW) / PPS));
@@ -518,7 +532,7 @@ function draw() {
   ctx.textAlign = 'left';
 
   // Мәтін мен субтитр жолақтары.
-  ctx.font = '600 11px Onest, system-ui, sans-serif';
+  ctx.font = '600 10.5px ' + UI_FONT;
   const bh = TL.lane - 3;
   ['text', 'sub'].forEach((kind, li) => {
     const y = Y_LANE + li * TL.lane + 1;
@@ -531,7 +545,7 @@ function draw() {
     if (!list.length) {
       ctx.fillStyle = C.ink2;
       ctx.globalAlpha = 0.75;
-      ctx.fillText(kind === 'sub' ? 'Субтитр' : 'Мәтін', x0 + 8, y + bh / 2 + 0.5);
+      ctx.fillText(t(kind === 'sub' ? 'subs' : 'text'), x0 + 8, y + bh / 2 + 0.5);
       ctx.globalAlpha = 1;
       return;
     }
@@ -540,14 +554,14 @@ function draw() {
       if (b <= 0 || a >= w) continue;
       const on = kind === 'sub' ? it.id === S.subSel && S.tab === 'sub' : it.id === S.sel && S.tab === 'text';
       const bw = Math.max(6, b - a - (kind === 'sub' ? 1.5 : 0));
-      ctx.fillStyle = on ? C['accent-soft'] : C.ink;
+      ctx.fillStyle = on ? C['accent-soft'] : kind === 'sub' ? C.sub : C.bar;
       rr(a, y, bw, bh, 5);
       ctx.fill();
       ctx.save();
       ctx.beginPath();
       ctx.rect(a + 4, y, Math.max(0, bw - 8), bh);
       ctx.clip();
-      ctx.fillStyle = on ? C.ink : C.bg;
+      ctx.fillStyle = on ? C.ink : kind === 'sub' ? C['sub-ink'] : C['bar-ink'];
       ctx.fillText(it.text.split('\n')[0], Math.max(a, 0) + 7, y + bh / 2 + 0.5);
       ctx.restore();
     }
@@ -613,7 +627,68 @@ function draw() {
       ctx.setLineDash([]);
     }
   }
+  // Бөлу белгілері: кадр таспасындағы жіңішке саңылау.
+  ctx.fillStyle = C.bg;
+  for (const m of S.marks) {
+    const x = t2x(m);
+    if (x > x0 && x < x1) ctx.fillRect(x - 1, Y_CLIP, 2, clipH);
+  }
   ctx.restore();
+  // Таңдалған бөліктің ақ жақтауы.
+  if (S.piece && S.tab === 'clip') {
+    const a = Math.max(-6, t2x(S.piece.start));
+    const b = Math.min(w + 6, t2x(S.piece.end));
+    if (b - a > 4) {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      rr(a + 1, Y_CLIP + 1, b - a - 2, clipH - 2, 6);
+      ctx.stroke();
+    }
+  }
+}
+
+// ---------- Бөлу: видеоны сызық тұрған жерден бөледі, бөлікті таңдап өшіруге болады ----------
+
+// Бөліктердің шеттері: бөлу белгілері мен қосулы кесінділердің басы-соңы.
+function bounds() {
+  const b = new Set([0, S.duration]);
+  for (const m of S.marks) b.add(m);
+  for (const c of activeCuts()) { b.add(Math.max(0, c.start)); b.add(Math.min(S.duration, c.end)); }
+  return [...b].sort((x, y) => x - y);
+}
+
+function pieceAt(time) {
+  if (!(time >= 0 && time < S.duration) || cutAt(time)) return null;
+  const b = bounds();
+  for (let i = 0; i < b.length - 1; i++) if (time >= b[i] && time < b[i + 1]) return { start: b[i], end: b[i + 1] };
+  return null;
+}
+
+function showPiece(p) {
+  S.piece = p;
+  S.tab = p ? 'clip' : null;
+  S.sheet = null;
+  refreshUi();
+}
+
+function splitHere() {
+  v.pause();
+  const time = scrub;
+  const p = pieceAt(time);
+  // Шетке тым жақын жерден бөлмейміз: одан көзге көрінбейтін қиқым шығады.
+  if (p && time - p.start > 0.15 && p.end - time > 0.15) S.marks.push(time);
+  showPiece(pieceAt(Math.min(S.duration - 0.01, time + 0.01)));
+}
+
+function deletePiece() {
+  const p = S.piece;
+  if (!p) return;
+  S.manual.push({ start: p.start, end: p.end, kind: 'manual', on: true });
+  S.marks = S.marks.filter((m) => m <= p.start || m >= p.end);
+  S.piece = null;
+  S.tab = null;
+  rebuild();
+  refreshUi();
 }
 
 function onTimelineClick(e) {
@@ -643,6 +718,9 @@ function onTimelineClick(e) {
       rebuild();
       return;
     }
+    // Кесілмеген жерді басса, сол бөлік таңдалады.
+    const p = pieceAt(t);
+    if (p) { v.pause(); showPiece(p); return; }
   }
   if (t > -0.3 && t < S.duration + 0.3) {
     v.pause();
@@ -716,7 +794,6 @@ let tapDown = false;
 let snapX = false;
 let fontsAsked = false;
 let styleTab = 'tpl';
-const COLOR_NAMES = ['Ақ', 'Қара', 'Сары', 'Қызыл', 'Жасыл', 'Көк', 'Қызғылт'];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 function selText() { return S.texts.find((x) => x.id === S.sel) || null; }
@@ -727,12 +804,17 @@ function refreshUi() {
   if (S.sheet === 'style' && !styleTarget()) S.sheet = null;
   if (S.sheet === 'write' && !selItem()) S.sheet = null;
   $('dock').hidden = !!S.tab;
-  for (const k of ['cut', 'text', 'sub']) $('p-' + k).hidden = S.tab !== k;
+  $('p-cut').hidden = S.tab !== 'cut';
+  $('p-clip').hidden = S.tab !== 'clip';
+  $('p-text').hidden = S.tab !== 'text' && S.tab !== 'sub';
   $('sh-style').hidden = S.sheet !== 'style';
   $('sh-write').hidden = S.sheet !== 'write';
-  const has = !!selText();
-  for (const b of $('p-text').querySelectorAll('[data-need]')) b.disabled = !has;
   fillSubPanel();
+  if (S.tab === 'clip' && S.piece) {
+    const len = S.piece.end - S.piece.start;
+    $('cl-len').textContent = t('clip.len', { t: fmtSec(len) });
+    $('cl-del').disabled = outDuration() - len < 0.1; // соңғы қалған бөлікті өшіртпейміз
+  }
   if (S.sheet === 'style') fillStyle();
   if (S.sheet === 'write') fillWrite();
   placeSel();
@@ -741,6 +823,7 @@ function refreshUi() {
 function openTool(tab) {
   S.tab = tab;
   S.sheet = null;
+  S.piece = null;
   refreshUi();
 }
 
@@ -748,6 +831,7 @@ function closeTool() {
   document.activeElement?.blur?.();
   S.tab = null;
   S.sheet = null;
+  S.piece = null;
   refreshUi();
 }
 
@@ -766,7 +850,7 @@ function addText() {
   const look = prev
     ? { font: prev.font, size: prev.size, color: prev.color, style: prev.style, upper: prev.upper, track: prev.track, edge: prev.edge, bg: prev.bg, tpl: prev.tpl }
     : { font: 'montserrat', size: 0.085, color: '#FFFFFF', style: 'shadow', ...LOOK_RESET, tpl: null };
-  const item = { id: S.nextId++, text: 'Мәтін', ...look, x: 0.5, y: clamp(0.3 + busy * 0.12, 0.12, 0.88), start, end };
+  const item = { id: S.nextId++, text: t('tx.new'), ...look, x: 0.5, y: clamp(0.3 + busy * 0.12, 0.12, 0.88), start, end };
   S.texts.push(item);
   loadFont(item.font).catch(() => {});
   S.sel = item.id;
@@ -794,7 +878,8 @@ function buildStyleUi() {
     b.type = 'button';
     b.dataset.key = tp.key;
     const s = document.createElement('span');
-    s.textContent = tp.look.upper ? tp.name.toLocaleUpperCase('kk') : tp.name;
+    s.dataset.i18n = 'tpl.' + tp.key;
+    if (tp.look.upper) s.dataset.up = '';
     const f = FONTS.find((x) => x.key === tp.look.font);
     s.style.fontFamily = `"${family(tp.look.font)}", var(--sans)`;
     s.style.fontWeight = f.weight;
@@ -818,7 +903,7 @@ function buildStyleUi() {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.key = st.key;
-    b.textContent = st.name;
+    b.dataset.i18n = 'style.' + st.key;
     b.addEventListener('click', pick((it) => { it.style = st.key; it.bg = null; it.tpl = null; }));
     $('st-styles').appendChild(b);
   }
@@ -827,7 +912,7 @@ function buildStyleUi() {
     b.type = 'button';
     b.dataset.key = c;
     b.style.setProperty('--c', c);
-    b.setAttribute('aria-label', COLOR_NAMES[i]);
+    b.dataset.i18nAria = 'color.' + i;
     b.addEventListener('click', pick((it) => { it.color = c; it.tpl = null; }));
     $('st-colors').appendChild(b);
   });
@@ -927,13 +1012,20 @@ function curLine() {
   return L.find((l) => t >= l.start && t < l.end) || L.find((l) => l.start > t) || L[L.length - 1];
 }
 
+// Мәтін мен субтитр бір құралда тұрады. S.tab қайсысы таңдалғанын айтады: 'text' не 'sub'.
+// Субтитр әлі жасалмаған болса, «Бастау» жолы, танып жатқанда барысы, қалған кезде батырмалар көрінеді.
 function fillSubPanel() {
+  if (S.tab !== 'text' && S.tab !== 'sub') return;
   const has = S.subs.lines.length > 0;
-  $('sb-run').hidden = !S.subBusy;
-  $('sb-empty').hidden = S.subBusy || has;
-  $('sb-edit').hidden = S.subBusy || !has;
-  if (S.subBusy || !has) return;
-  if (!S.subs.lines.some((l) => l.id === S.subSel)) S.subSel = curLine().id;
+  const run = S.subBusy && S.tab === 'sub';
+  const empty = !run && S.tab === 'sub' && !has;
+  $('sb-run').hidden = !run;
+  $('sb-empty').hidden = !empty;
+  $('tx-blks').hidden = run || empty;
+  if (S.tab === 'sub' && has && !S.subs.lines.some((l) => l.id === S.subSel)) S.subSel = curLine().id;
+  const need = !!selItem();
+  for (const b of $('p-text').querySelectorAll('[data-need]')) b.disabled = !need;
+  $('tx-del-t').textContent = t(S.tab === 'sub' ? 'tx.delall' : 'tx.del');
 }
 
 function stepSub(d) {
@@ -976,9 +1068,9 @@ function subFail(msg, detail) {
 
 function subWhy(m) {
   const msg = m.stage === 'lib-fetch' || m.stage === 'model'
-    ? 'Тану жүктелмеді. Интернетті тексеріп, қайта көр.'
-    : 'Бұл құрылғыда тану іске қосылмады.';
-  return [msg, [m.stage, m.threads + ' ядро', String(m.message || '').slice(0, 160)].filter(Boolean).join(' · ')];
+    ? t('sb.err.load')
+    : t('sb.err.device');
+  return [msg, [m.stage, m.threads + ' ' + t('cores'), String(m.message || '').slice(0, 160)].filter(Boolean).join(' · ')];
 }
 
 function runSubs(oneThread = false) {
@@ -986,11 +1078,11 @@ function runSubs(oneThread = false) {
   $('sb-err').hidden = true;
   $('sb-hint').hidden = false;
   const chunks = makeChunks(phrases(S.db, HOP, S.duration, S.levels), S.duration);
-  if (!chunks.length) { subFail('Бұл видеодан сөз табылмады.'); return; }
+  if (!chunks.length) { subFail(t('sb.err.nospeech')); return; }
   S.subBusy = true;
   const job = S.subJob = {};
   fillSubPanel();
-  setSubBar('Дайындалып жатыр', 0);
+  setSubBar(t('sb.prep'), 0);
   $('sb-why').hidden = true;
   // Браузерден модельді өшірмей сақтауды сұраймыз. Бермесе де жұмыс істейді.
   try { navigator.storage?.persist?.().catch(() => {}); } catch { /* ескі браузер */ }
@@ -998,13 +1090,13 @@ function runSubs(oneThread = false) {
   try {
     subWorker = subWorker || new Worker(oneThread === true ? 'sub-worker.js?t=1' : 'sub-worker.js', { type: 'module' });
   } catch {
-    subFail('Бұл браузер сөзді тани алмайды. Chrome не Safari-дің соңғы нұсқасымен көр.');
+    subFail(t('sb.err.browser'));
     return;
   }
   subWorker.onmessage = (e) => {
     if (S.subJob !== job) return;
     const m = e.data;
-    if (m.type === 'load') setSubBar(m.net ? `Модель жүктеліп жатыр · ${m.mb} / ${m.of} МБ` : 'Модель ашылып жатыр', m.p);
+    if (m.type === 'load') setSubBar(m.net ? t('sb.net', { mb: m.mb, of: m.of }) : t('sb.open'), m.p);
     else if (m.type === 'store') {
       // Бұрын жүктелген еді, бірақ қазір жоқ: браузер сақтамаған. Себебін айтамыз.
       let before = false;
@@ -1013,12 +1105,12 @@ function runSubs(oneThread = false) {
     } else if (m.type === 'ready') {
       try { localStorage.setItem('trimo-model', '1'); } catch { /* сақтау жабық */ }
       $('sb-why').hidden = true;
-      setSubBar('Сөзді танып жатырмын', 0);
+      setSubBar(t('sb.run'), 0);
     }
     else if (m.type === 'note') console.warn(m.message);
     else if (m.type === 'chunk') {
       outs[m.i] = m;
-      setSubBar('Сөзді танып жатырмын', (m.i + 1) / chunks.length);
+      setSubBar(t('sb.run'), (m.i + 1) / chunks.length);
     } else if (m.type === 'error') {
       console.error(m.message);
       if (m.threads > 1 && oneThread !== true) {
@@ -1042,7 +1134,7 @@ function runSubs(oneThread = false) {
       S.subs.timed = outs.some((o) => o && o.words && o.words.length);
       const tp = TEMPLATES.find((t) => t.key === S.subs.style.tpl);
       const lines = makeLines(words, tp ? tp.lines : undefined).map((l) => ({ ...l, id: S.nextId++ }));
-      if (!lines.length) { subFail('Сөз танылмады. Дауыс анық естіле ме, тексер.'); return; }
+      if (!lines.length) { subFail(t('sb.err.empty')); return; }
       S.subs.lines = lines;
       S.subSel = null;
       loadFont(S.subs.style.font).catch(() => {});
@@ -1052,7 +1144,7 @@ function runSubs(oneThread = false) {
   subWorker.onerror = (e) => {
     if (S.subJob !== job) return;
     console.error(e.message || e);
-    subFail('Бұл құрылғыда тану іске қосылмады.', 'worker · ' + String(e.message || 'жүктелмеді').slice(0, 160));
+    subFail(t('sb.err.device'), 'worker · ' + String(e.message || 'load').slice(0, 160));
   };
   subWorker.postMessage({ type: 'run', pcm: S.pcm, sr: SR, chunks: chunks.map((c) => ({ start: c.start, end: c.end })) });
 }
@@ -1225,8 +1317,8 @@ function openExport() {
   $('ex-run').hidden = true;
   $('ex-done').hidden = true;
   $('ex-sum').textContent = activeCuts().length
-    ? `${fmt(S.duration)} видео ${fmt(outDuration())} болады.`
-    : `Видео ${fmt(S.duration)}, пауза кесілмейді.`;
+    ? t('ex.sum.cut', { a: fmt(S.duration), b: fmt(outDuration()) })
+    : t('ex.sum.same', { a: fmt(S.duration) });
 
   const short = Math.min(S.width, S.height);
   const sizes = [];
@@ -1236,7 +1328,7 @@ function openExport() {
   };
   if (short > 720) add('720p', 720);
   if (short > 1080) add('1080p', 1080);
-  else sizes.push({ label: short === 1080 ? '1080p' : 'Түпнұсқа', w: even(S.width), h: even(S.height) });
+  else sizes.push({ label: short === 1080 ? '1080p' : t('ex.orig'), w: even(S.width), h: even(S.height) });
   S.outSize = sizes[sizes.length - 1];
 
   const box = $('ex-q');
@@ -1256,13 +1348,13 @@ function openExport() {
   const go = $('ex-go');
   go.removeAttribute('aria-disabled');
   if (!('VideoEncoder' in window)) {
-    fail($('ex-warn'), 'Бұл браузер видеоны сақтай алмайды. Chrome не Safari-дің соңғы нұсқасымен ашып көр.');
+    fail($('ex-warn'), t('ex.err.browser'));
     go.setAttribute('aria-disabled', 'true');
   } else if (!S.canDecodeVideo) {
-    fail($('ex-warn'), 'Бұл видеоның форматын осы браузер өңдей алмайды. Басқа браузермен не басқа видеомен көр.');
+    fail($('ex-warn'), t('ex.err.format'));
     go.setAttribute('aria-disabled', 'true');
   } else if (!kept.length) {
-    fail($('ex-warn'), 'Бәрі кесіліп кетті. Редакторға қайтып, кемінде бір бөлікті қалдыр.');
+    fail($('ex-warn'), t('ex.err.allcut'));
     go.setAttribute('aria-disabled', 'true');
   }
   show('export');
@@ -1289,9 +1381,9 @@ async function runExport() {
     $('ex-dl').href = S.resultUrl;
     $('ex-dl').download = fileName;
     const secs = Math.round((performance.now() - t0) / 1000);
-    let info = `${fmt(outDuration())} · ${fmtSize(blob.size)} · ${secs} секундта жасалды.`;
-    if (!audioCodec) info += ' Назар аудар: бұл браузер дыбысты жаза алмады, видео дыбыссыз шықты.';
-    else if (audioCodec !== 'aac') info += ' Дыбыс Opus форматында, iPhone галереясында ойнамауы мүмкін.';
+    let info = t('ex.info', { dur: fmt(outDuration()), size: fmtSize(blob.size), secs });
+    if (!audioCodec) info += t('ex.nosound');
+    else if (audioCodec !== 'aac') info += t('ex.opus');
     $('ex-info').textContent = info;
 
     const share = $('ex-share');
@@ -1307,7 +1399,7 @@ async function runExport() {
     $('ex-setup').hidden = false;
     if (e?.name !== 'AbortError') {
       console.error(e);
-      fail($('ex-warn'), e instanceof UserError ? e.message : 'Видеоны жасау кезінде қате шықты. Сапаны төмендетіп, қайта көр.');
+      fail($('ex-warn'), e instanceof UserError ? e.message : t('ex.err.fail'));
     }
   } finally {
     S.abort = null;
@@ -1316,7 +1408,7 @@ async function runExport() {
 }
 
 function abortError() {
-  return new DOMException('Тоқтатылды', 'AbortError');
+  return new DOMException(t('stopped'), 'AbortError');
 }
 
 // Қалған бөліктерді бір өткенде оқып, жаңа MP4-ке жазады.
@@ -1339,7 +1431,7 @@ async function exportVideo(file, kept, size, signal, onProgress, texts = []) {
     let vCodec = 'avc';
     if (!(await canEncodeVideo('avc', { width: size.w, height: size.h, quality: QUALITY_HIGH }))) {
       vCodec = await getFirstEncodableVideoCodec(output.format.getSupportedVideoCodecs(), { width: size.w, height: size.h });
-      if (!vCodec) throw new UserError('Бұл құрылғы осы өлшемдегі видеоны жаза алмады. Сапаны төмендетіп көр.');
+      if (!vCodec) throw new UserError(t('ex.err.size'));
     }
     const videoSource = new CanvasSource(cv, { codec: vCodec, quality: QUALITY_HIGH, keyFrameInterval: 2 });
     output.addVideoTrack(videoSource);
@@ -1521,17 +1613,22 @@ $('retakes').addEventListener('change', (e) => {
 });
 
 buildStyleUi();
-for (const k of ['cut', 'text', 'sub']) $('tab-' + k).addEventListener('click', () => openTool(k));
+$('tab-cut').addEventListener('click', () => openTool('cut'));
+$('tab-text').addEventListener('click', () => openTool('text'));
+$('tab-split').addEventListener('click', splitHere);
+$('cl-split').addEventListener('click', splitHere);
+$('cl-del').addEventListener('click', deletePiece);
 for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', closeTool);
 $('tx-add').addEventListener('click', addText);
 $('tx-write').addEventListener('click', () => openWrite());
 $('tx-style').addEventListener('click', openStyle);
-$('tx-del').addEventListener('click', removeText);
+// «Авто субтитр»: субтитр бар болса, қазіргі жолы таңдалады; жоқ болса, жасауды ұсынады.
+$('tx-auto').addEventListener('click', () => { v.pause(); S.tab = 'sub'; S.sheet = null; refreshUi(); });
+$('tx-del').addEventListener('click', () => {
+  if (S.tab === 'sub') { clearSubs(); S.tab = 'text'; refreshUi(); } else removeText();
+});
 $('sb-go').addEventListener('click', () => runSubs());
-$('sb-stop').addEventListener('click', () => { stopSubs(); fillSubPanel(); });
-$('sb-write').addEventListener('click', () => openWrite());
-$('sb-style').addEventListener('click', openStyle);
-$('sb-clear').addEventListener('click', clearSubs);
+$('sb-stop').addEventListener('click', () => { stopSubs(); S.tab = 'text'; refreshUi(); });
 $('st-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
 $('wr-ok').addEventListener('click', () => { $('wr-input').blur(); S.sheet = null; refreshUi(); });
 $('wr-prev').addEventListener('click', () => stepSub(-1));
@@ -1557,7 +1654,60 @@ document.addEventListener('keydown', (e) => {
     togglePlay();
   }
 });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
+
+// ---------- Тіл ----------
+
+for (const b of $('lang').children) b.addEventListener('click', () => setLang(b.dataset.lang));
+onLang((l) => {
+  for (const b of $('lang').children) b.setAttribute('aria-pressed', String(b.dataset.lang === l));
+  setPlaying(!v.paused);
+  pillCut = null; // «Қайтару» жазуы жаңа тілде қайта қойылсын
+  if (S.db) refreshStats();
+});
+setLang(getLang());
+
+// ---------- Ашылу анимациясы ----------
+// Логотип сызылып шығады, жанынан «trimo» ашылады, сосын екеуі жоғарғы бұрыштағы орнына барады.
+
+function runSplash() {
+  const sp = $('splash');
+  const home = $('home');
+  const end = () => {
+    sp.remove();
+    home.classList.remove('intro');
+    try { sessionStorage.setItem('trimo-splash', '1'); } catch { /* сақтау жабық */ }
+  };
+  if (document.documentElement.classList.contains('no-splash') || !sp.animate) { end(); return; }
+  const lock = $('sp-lock');
+  const r = home.querySelector('.brand').getBoundingClientRect();
+  const W = lock.getBoundingClientRect().width;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const k = Math.min(2.8, (vw * 0.74) / W);      // ортада тұрғандағы үлкендігі
+  const y = vh * 0.45 - k * 17;
+  const xIcon = vw / 2 - k * 17;                 // алдымен белгінің өзі ортада тұрады
+  const xLock = vw / 2 - (k * W) / 2;            // аты ашылғанда екеуі бірге ортаға келеді
+  const at = (x, yy, sc) => `translate(${x}px, ${yy}px) scale(${sc})`;
+  const T = 2000;
+  const o = { duration: T, fill: 'both' };
+  const io = 'cubic-bezier(.65, 0, .35, 1)', out = 'cubic-bezier(.2, .7, .2, 1)';
+  const all = [
+    $('sp-stem').animate([{ strokeDashoffset: 1, offset: 0 }, { strokeDashoffset: 1, offset: 0.05, easing: io }, { strokeDashoffset: 0, offset: 0.27 }, { strokeDashoffset: 0, offset: 1 }], o),
+    $('sp-bar').animate([{ strokeDashoffset: 1, offset: 0 }, { strokeDashoffset: 1, offset: 0.24, easing: out }, { strokeDashoffset: 0, offset: 0.4 }, { strokeDashoffset: 0, offset: 1 }], o),
+    $('sp-tile').animate([{ opacity: 0, transform: 'scale(.82)', offset: 0 }, { opacity: 0, transform: 'scale(.82)', offset: 0.38, easing: out }, { opacity: 1, transform: 'scale(1)', offset: 0.52 }, { opacity: 1, transform: 'scale(1)', offset: 1 }], o),
+    $('sp-notch').animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.38 }, { opacity: 1, offset: 0.52 }, { opacity: 1, offset: 1 }], o),
+    $('sp-word').animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)', offset: 0 }, { opacity: 0, clipPath: 'inset(0 100% 0 0)', offset: 0.5, easing: out }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', offset: 0.7 }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', offset: 1 }], o),
+    lock.animate([{ transform: at(xIcon, y, k), offset: 0 }, { transform: at(xIcon, y, k), offset: 0.5, easing: out }, { transform: at(xLock, y, k), offset: 0.7 }, { transform: at(xLock, y, k), offset: 0.76, easing: io }, { transform: at(r.left, r.top, 1), offset: 1 }], o),
+    $('sp-bg').animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.78 }, { opacity: 0, offset: 1 }], o),
+  ];
+  // Басты беттің ішіндегісі логотип орнына жақындағанда көтеріліп шығады.
+  const lift = setTimeout(() => home.classList.remove('intro'), T * 0.8);
+  let over = false;
+  const finish = () => { if (over) return; over = true; clearTimeout(lift); end(); };
+  all[5].finished.then(finish, finish);
+  // Күткісі келмеген адам бір басып өткізіп жібереді.
+  sp.addEventListener('pointerdown', () => { for (const a of all) a.finish(); }, { once: true });
+}
+runSplash();
 
 requestAnimationFrame(tick);
 
@@ -1576,32 +1726,9 @@ window.addEventListener('beforeinstallprompt', (e) => {
 window.addEventListener('appinstalled', () => { $('install').hidden = true; });
 
 function showInstallHelp() {
-  let steps;
-  let note;
-  if (isIOS) {
-    steps = [
-      'Бұл бетті Safari-де аш. Telegram не Instagram ішінде тұрсаң, «⋯» не компас белгісін басып, «Safari-де ашу» (Открыть в Safari) таңда.',
-      'Экранның төменгі жағындағы «Бөлісу» (Поделиться) белгісін бас: шаршыдан жоғары шыққан жебе.',
-      'Тізімді төмен айналдырып, «Басты экранға қосу» (На экран «Домой») таңда.',
-      'Жоғарғы оң жақтағы «Қосу» (Добавить) бас.',
-    ];
-    note = 'iPhone-да бұл тек Safari арқылы жасалады. Мұны Apple шектеген.';
-  } else if (isAndroid) {
-    steps = [
-      'Бұл бетті Chrome-да аш. Telegram не Instagram ішінде тұрсаң, «⋮» басып, «Chrome-да ашу» таңда.',
-      'Жоғарғы оң жақтағы «⋮» үш нүктені бас.',
-      '«Басты экранға қосу» не «Қолданбаны орнату» (Добавить на гл. экран / Установить приложение) таңда.',
-      '«Орнату» бас.',
-    ];
-    note = 'Иконка басты экранда не қолданбалар тізімінде пайда болады.';
-  } else {
-    steps = [
-      'Телефонда осы сілтемені аш: iPhone-да Safari, Android-та Chrome.',
-      'iPhone: «Бөлісу» белгісі → «Басты экранға қосу».',
-      'Android: «⋮» үш нүкте → «Қолданбаны орнату».',
-    ];
-    note = 'Компьютерде Chrome мекенжай жолағының оң жағындағы орнату белгісін басуға болады.';
-  }
+  const kind = isIOS ? 'ios' : isAndroid ? 'android' : 'pc';
+  const steps = t('how.' + kind);
+  const note = t('how.' + kind + '.note');
   const ol = $('how-steps');
   ol.textContent = '';
   for (const s of steps) {
@@ -1610,7 +1737,7 @@ function showInstallHelp() {
     ol.appendChild(li);
   }
   $('how-note').textContent = note;
-  $('how-copy').textContent = 'Сілтемені көшіру';
+  $('how-copy').textContent = t('how.copy');
   $('how').showModal();
 }
 
@@ -1628,7 +1755,7 @@ $('how-ok').addEventListener('click', () => $('how').close());
 $('how-copy').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(location.origin + location.pathname);
-    $('how-copy').textContent = 'Көшірілді';
+    $('how-copy').textContent = t('how.copied');
   } catch {
     $('how-copy').textContent = location.origin + location.pathname;
   }
@@ -1652,4 +1779,4 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 // Сынақ үшін: жергілікті мекенжайда ғана ашық.
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab: openTool, openTool, closeTool, selectText, runSubs, openStyle, openWrite, applyTpl, seek, time: () => scrub, video: () => v, swap: (on) => { swapOk = on; standbyAt = -2; }, getBoxes: () => ovBoxes, thumbs: () => thumbs.filter(Boolean).length, TEMPLATES };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab: openTool, openTool, closeTool, selectText, runSubs, openStyle, openWrite, applyTpl, seek, time: () => scrub, video: () => v, splitHere, deletePiece, pieceAt, setLang, t, swap: (on) => { swapOk = on; standbyAt = -2; }, getBoxes: () => ovBoxes, thumbs: () => thumbs.filter(Boolean).length, TEMPLATES };
