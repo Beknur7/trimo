@@ -7,8 +7,16 @@ const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/t
 const LIB_SHA256 = '8b5a3171f8876bab2b1820a7d65eb87628e3d30bb5ea85b9dd398e76eb34decb';
 const LIB_CACHE = 'transformers-cache';
 
-const MODEL = 'whisper-base-kk';
-const MODEL_BYTES = 80e6; // жүктеу жолағы үшін шамамен көлемі
+const MODEL = 'whisper-base-kk-w'; // сөздің уақытын да беретін нұсқа
+const OLD_MODELS = ['/models/whisper-base-kk/'];
+// Үлкен файлдар: тегін хостинг бір қосылымға баяу береді, сондықтан бөліктеп, қатар тартамыз.
+const BIG = [
+  ['onnx/encoder_model_quantized.onnx', 23143369],
+  ['onnx/decoder_model_merged_quantized.onnx', 52751787],
+  ['../../vendor/ort/ort-wasm-simd-threaded.wasm', 14264838],
+];
+const PART = 4 << 20;
+const LANES = 6;
 
 const here = (path) => new URL(path, self.location.href).href;
 const forceOne = new URL(self.location.href).searchParams.get('t') === '1';
@@ -68,23 +76,103 @@ function lib() {
 
 let asr = null;
 
+async function getPart(url, a, b) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { headers: { Range: `bytes=${a}-${b}` }, cache: 'no-store' });
+      if (res.status === 200) {
+        // Сервер бөліктеп бермейді: қайталамаймыз, файлды кітапхана әдеттегі жолмен алады.
+        res.body?.cancel?.().catch(() => {});
+        throw Object.assign(new Error('range 200'), { final: true });
+      }
+      if (res.status !== 206) throw new Error('range ' + res.status);
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength !== b - a + 1) throw new Error('range size');
+      return buf;
+    } catch (e) {
+      if (e.final || attempt >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+    }
+  }
+}
+
+// Үлкен файлдарды алдын ала сақтап қояды: кітапхана оларды кейін жадтан бірден табады.
+// Бірдеңе дұрыс болмаса, үндемей шығамыз: кітапхана файлды өзі әдеттегі жолмен жүктейді.
+async function prefetch() {
+  let cache;
+  try { cache = await caches.open(LIB_CACHE); } catch { return; }
+  for (const key of await cache.keys().catch(() => [])) {
+    if (OLD_MODELS.some((m) => key.url.includes(m))) cache.delete(key).catch(() => {});
+  }
+  const total = BIG.reduce((a, f) => a + f[1], 0);
+  let done = 0;
+  const report = () => postMessage({ type: 'load', p: Math.min(0.99, done / total) });
+  for (const [rel, size] of BIG) {
+    const url = here(`models/${MODEL}/${rel}`);
+    if (await cache.match(url).catch(() => null)) { done += size; report(); continue; }
+    const before = done;
+    try {
+      const n = Math.ceil(size / PART);
+      const parts = new Array(n);
+      let next = 0;
+      await Promise.all(Array.from({ length: Math.min(LANES, n) }, async () => {
+        while (next < n) {
+          const i = next++;
+          const a = i * PART;
+          const b = Math.min(size, a + PART) - 1;
+          parts[i] = await getPart(url, a, b);
+          done += b - a + 1;
+          report();
+        }
+      }));
+      const type = rel.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream';
+      await cache.put(url, new Response(new Blob(parts, { type }), { headers: { 'Content-Type': type, 'Content-Length': String(size) } }));
+    } catch (e) {
+      console.warn('prefetch', rel, String(e?.message || e));
+      done = before + size;
+    }
+  }
+}
+
 async function load() {
   if (asr) return asr;
   const { pipeline } = await lib();
   stage = 'model';
-  const seen = new Map();
-  asr = await pipeline('automatic-speech-recognition', MODEL, {
-    dtype: 'q8',
-    device: 'wasm',
-    progress_callback: (p) => {
-      if (p.status !== 'progress' || !p.file) return;
-      seen.set(p.file, p.loaded || 0);
-      let sum = 0;
-      for (const n of seen.values()) sum += n;
-      postMessage({ type: 'load', p: Math.min(1, sum / MODEL_BYTES) });
-    },
-  });
+  await prefetch();
+  asr = await pipeline('automatic-speech-recognition', MODEL, { dtype: 'q8', device: 'wasm' });
+  postMessage({ type: 'load', p: 1 });
   return asr;
+}
+
+// Бір бөлікті таниды. Мүмкін болса, әр сөздің уақытын да алады: сонда субтитр сөзбен дәл келеді.
+let stamps = true;
+async function recognise(model, audio) {
+  if (stamps) {
+    try {
+      const fe = model.processor.feature_extractor.config;
+      const { input_features } = await model.processor(audio);
+      const d = await model.model.generate({
+        inputs: input_features, language: 'kazakh', task: 'transcribe', max_new_tokens: 200,
+        return_token_timestamps: true, num_frames: Math.floor(audio.length / fe.hop_length),
+      });
+      const seq = d.sequences.tolist()[0];
+      const eos = Number(model.model.generation_config.eos_token_id);
+      const skip = Math.max(0, seq.findIndex((t) => Number(t) < eos));
+      const [text, extra] = model.tokenizer._decode_asr([{
+        tokens: seq.slice(skip),
+        token_timestamps: d.token_timestamps.tolist()[0].slice(skip),
+        stride: [audio.length / 16000, 0, 0],
+      }], { time_precision: 0.02, return_timestamps: 'word', force_full_sequences: false });
+      const words = (extra?.chunks || []).map((c) => ({ text: c.text, start: c.timestamp[0], end: c.timestamp[1] }));
+      return { text: text || '', words };
+    } catch (e) {
+      // Уақыт алу іске аспаса, тек мәтінмен жалғастырамыз: уақытты қосымша өзі шамалайды.
+      stamps = false;
+      postMessage({ type: 'note', message: 'stamps: ' + String(e?.message || e) });
+    }
+  }
+  const out = await model(audio, { language: 'kazakh', task: 'transcribe', max_new_tokens: 200 });
+  return { text: out.text || '', words: null };
 }
 
 self.onmessage = async (e) => {
@@ -98,12 +186,9 @@ self.onmessage = async (e) => {
       const c = m.chunks[i];
       const a = Math.max(0, Math.floor(c.start * m.sr));
       const b = Math.min(m.pcm.length, Math.ceil(c.end * m.sr));
-      let text = '';
-      if (b - a > m.sr * 0.2) {
-        const out = await model(m.pcm.subarray(a, b), { language: 'kazakh', task: 'transcribe', max_new_tokens: 200 });
-        text = out.text || '';
-      }
-      postMessage({ type: 'chunk', i, text });
+      let out = { text: '', words: null };
+      if (b - a > m.sr * 0.2) out = await recognise(model, m.pcm.subarray(a, b));
+      postMessage({ type: 'chunk', i, text: out.text, words: out.words });
     }
     postMessage({ type: 'done' });
   } catch (err) {

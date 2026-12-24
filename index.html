@@ -55,113 +55,127 @@
 
     <div class="stage" id="stage">
       <video id="v" playsinline preload="auto"></video>
-      <button class="play" id="play" aria-label="Ойнату">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 V18.5 L19 12 Z" fill="currentColor"/></svg>
+      <canvas id="ov" aria-label="Видео. Бассаң, ойнайды не тоқтайды. Мәтінді саусақпен жылжытасың."></canvas>
+    </div>
+
+    <div class="bar-row">
+      <span class="bar-t"><span id="t-now">0:00</span><i>/</i><b id="t-new"></b><s id="t-old"></s></span>
+      <button class="ic play" id="play" aria-label="Ойнату">
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 V19 L19.5 12 Z" fill="currentColor"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5 H10.5 V19 H7.5 Z M13.5 5 H16.5 V19 H13.5 Z" fill="currentColor"/></svg>
       </button>
-      <canvas id="ov" aria-hidden="true"></canvas>
+      <span class="bar-r"><button class="pill" id="cut-tog" type="button" hidden></button></span>
     </div>
 
-    <div class="times">
-      <span id="t-now">0:00</span>
-      <span class="times-r"><s id="t-old"></s> <b id="t-new"></b></span>
-    </div>
-
-    <div class="tl" id="tl" aria-label="Таймлайн. Сызылған жер кесілетін пауза, басса қайта қосылады. Жоғарғы жолақта мәтіндер тұр.">
-      <div class="tl-in" id="tl-in"><canvas id="tlc"></canvas></div>
-    </div>
-
-    <div class="tabs" role="tablist" aria-label="Құралдар">
-      <button role="tab" id="tab-cut" aria-selected="true" aria-controls="p-cut">Кесу</button>
-      <button role="tab" id="tab-text" aria-selected="false" aria-controls="p-text">Мәтін</button>
-      <button role="tab" id="tab-sub" aria-selected="false" aria-controls="p-sub">Субтитр</button>
-    </div>
-
-    <div class="panel" id="p-cut" role="tabpanel" aria-labelledby="tab-cut">
-      <div class="panel-h">
-        <span>Пауза кесу</span>
-        <span class="stat" id="stat" aria-live="polite"></span>
-      </div>
-      <div class="range">
-        <label for="strength">Жұмсақ</label>
-        <input id="strength" type="range" min="0" max="100" step="1" value="50">
-        <span aria-hidden="true">Қатаң</span>
-      </div>
-      <label class="sw" id="rt-row" for="retakes" hidden>
-        <span>Қайталанған сөзді кесу <i id="rt-n"></i></span>
-        <input type="checkbox" id="retakes" checked>
-      </label>
-      <p class="hint" id="hint">Сызылған жерді бассаң, сол пауза орнында қалады.</p>
-    </div>
-
-    <div class="panel panel-text" id="p-text" role="tabpanel" aria-labelledby="tab-text" hidden>
-      <div id="tx-empty">
-        <button class="btn btn-main" id="tx-add" type="button">Мәтін қосу</button>
-        <p class="hint">Мәтін видеоның үстіне шығады. Орнын саусақпен жылжытасың.</p>
-      </div>
-      <div id="tx-edit" hidden>
-        <div class="tx-top">
-          <textarea id="tx-input" rows="1" placeholder="Мәтінді жаз" aria-label="Мәтін" autocomplete="off" autocapitalize="sentences"></textarea>
-          <button class="ic ic-line" id="tx-del" type="button" aria-label="Мәтінді жою">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M10 7 V5 H14 V7 M7 7 L8 19 H16 L17 7 M10.5 10.5 V15.5 M13.5 10.5 V15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+    <div class="tlw">
+      <div class="tl" id="tl" aria-label="Таймлайн. Саусақпен жылжытсаң, ортадағы сызық астындағы кадр көрінеді. Сызылған жер кесіледі, бассаң қайтады.">
+        <div class="tl-in" id="tl-in">
+          <canvas id="tlc"></canvas>
+          <div class="tl-sel" id="tl-sel" hidden><i class="h h-l" data-h="l"></i><i class="h h-r" data-h="r"></i></div>
         </div>
-        <div class="chips" id="tx-fonts" role="group" aria-label="Қаріп"></div>
-        <div class="tx-row">
-          <div class="seg seg-s" id="tx-styles" role="group" aria-label="Түрі"></div>
-        </div>
-        <div class="dots" id="tx-colors" role="group" aria-label="Түсі"></div>
-        <div class="range">
-          <label for="tx-size">Кіші</label>
-          <input id="tx-size" type="range" min="0" max="100" step="1" value="30">
-          <span aria-hidden="true">Үлкен</span>
-        </div>
-        <div class="tx-time">
-          <span id="tx-when"></span>
-          <div class="tx-time-b">
-            <button type="button" id="tx-from">Осы жерден</button>
-            <button type="button" id="tx-to">Осы жерге дейін</button>
-            <button type="button" id="tx-all">Бүкіл видео</button>
+      </div>
+      <i class="head" aria-hidden="true"></i>
+    </div>
+
+    <div class="tray">
+      <nav class="dock" id="dock" aria-label="Құралдар">
+        <button class="blk" id="tab-cut" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="17.5" r="2.6"/><circle cx="17.5" cy="17.5" r="2.6"/><path d="M8.3 15.6 L18 4 M15.7 15.6 L6 4"/></svg>
+          <span>Кесу</span>
+        </button>
+        <button class="blk" id="tab-text" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 7 V5 H18.5 V7 M12 5 V19 M9.5 19 H14.5"/></svg>
+          <span>Мәтін</span>
+        </button>
+        <button class="blk" id="tab-sub" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M7 11.5 H11 M13.5 11.5 H17 M7 15 H9.5 M12 15 H17"/></svg>
+          <span>Субтитр</span>
+        </button>
+      </nav>
+
+      <div class="tool" id="p-cut" hidden>
+        <button class="blk blk-b" type="button" data-back aria-label="Құралдарға қайту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19"/></svg></button>
+        <div class="tool-b">
+          <div class="tool-h">
+            <span class="stat" id="stat" aria-live="polite"></span>
+            <label class="sw" id="rt-row" for="retakes" hidden>
+              <span>Қайталау <i id="rt-n"></i></span>
+              <input type="checkbox" id="retakes" checked>
+            </label>
+          </div>
+          <div class="range">
+            <label for="strength">Жұмсақ</label>
+            <input id="strength" type="range" min="0" max="100" step="1" value="50">
+            <span aria-hidden="true">Қатаң</span>
           </div>
         </div>
-        <button class="link link-c" id="tx-more" type="button">Тағы мәтін қосу</button>
+      </div>
+
+      <div class="tool" id="p-text" hidden>
+        <button class="blk blk-b" type="button" data-back aria-label="Құралдарға қайту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19"/></svg></button>
+        <div class="blks">
+          <button class="blk" id="tx-add" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 V19 M5 12 H19"/></svg><span>Қосу</span></button>
+          <button class="blk" id="tx-write" type="button" data-need><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 L5.8 15.2 L15.5 5.5 L18.5 8.5 L8.8 18.2 Z M13.5 7.5 L16.5 10.5"/></svg><span>Жазу</span></button>
+          <button class="blk" id="tx-style" type="button" data-need><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 L8.5 6 H9.5 L14 18 M5.6 14 H12.4"/><path d="M20 18 V12.5 M20 15.2 A2.7 2.7 0 1 1 20 15.3"/></svg><span>Түрі</span></button>
+          <button class="blk" id="tx-del" type="button" data-need><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M10 7 V5 H14 V7 M7 7 L8 19 H16 L17 7 M10.5 10.5 V15.5 M13.5 10.5 V15.5"/></svg><span>Жою</span></button>
+        </div>
+      </div>
+
+      <div class="tool" id="p-sub" hidden>
+        <button class="blk blk-b" type="button" data-back aria-label="Құралдарға қайту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19"/></svg></button>
+        <div class="tool-b tool-row" id="sb-empty">
+          <button class="btn btn-main btn-s" id="sb-go" type="button">Субтитр жасау</button>
+          <div class="tool-txt">
+            <p class="hint" id="sb-hint">Сөзді өзі танып жазады, әзірге тек қазақша. Алғашқы жолы 95 МБ жүктеледі.</p>
+            <p id="sb-err" class="err" role="alert" hidden></p>
+          </div>
+        </div>
+        <div class="tool-b" id="sb-run" hidden>
+          <div class="tool-h">
+            <span class="sb-t"><span id="sb-what" aria-live="polite">Модель жүктеліп жатыр</span> <span id="sb-n" aria-live="off">0%</span></span>
+            <button class="pill" id="sb-stop" type="button">Тоқтату</button>
+          </div>
+          <div class="bar"><i id="sb-bar"></i></div>
+        </div>
+        <div class="blks" id="sb-edit" hidden>
+          <button class="blk" id="sb-write" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 L5.8 15.2 L15.5 5.5 L18.5 8.5 L8.8 18.2 Z M13.5 7.5 L16.5 10.5"/></svg><span>Түзету</span></button>
+          <button class="blk" id="sb-style" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 L8.5 6 H9.5 L14 18 M5.6 14 H12.4"/><path d="M20 18 V12.5 M20 15.2 A2.7 2.7 0 1 1 20 15.3"/></svg><span>Түрі</span></button>
+          <button class="blk" id="sb-clear" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M10 7 V5 H14 V7 M7 7 L8 19 H16 L17 7 M10.5 10.5 V15.5 M13.5 10.5 V15.5"/></svg><span>Жою</span></button>
+        </div>
       </div>
     </div>
 
-    <div class="panel panel-text" id="p-sub" role="tabpanel" aria-labelledby="tab-sub" hidden>
-      <div id="sb-empty">
-        <button class="btn btn-main" id="sb-go" type="button">Субтитр жасау</button>
-        <p class="hint">Сөзді өзі танып жазады, әзірге тек қазақша. Алғашқы жолы шамамен 95 МБ жүктеледі. Дыбыс еш жерге жіберілмейді.</p>
-        <p id="sb-err" class="err" role="alert" hidden></p>
-      </div>
-      <div id="sb-run" hidden>
-        <p class="sb-t" id="sb-what" aria-live="polite">Модель жүктеліп жатыр</p>
-        <div class="bar"><i id="sb-bar"></i></div>
-        <p class="busy-n" id="sb-n" aria-live="off">0%</p>
-        <button class="btn btn-line" id="sb-stop" type="button">Тоқтату</button>
-      </div>
-      <div id="sb-edit" hidden>
-        <div class="tx-top">
-          <button class="ic ic-line" id="sb-prev" type="button" aria-label="Алдыңғы жол">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <textarea id="sb-input" rows="1" aria-label="Субтитр жолы" autocomplete="off"></textarea>
-          <button class="ic ic-line" id="sb-next" type="button" aria-label="Келесі жол">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5 L16.5 12 L9.5 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+    <div class="sheet" id="sh-style" hidden>
+      <div class="sh-h">
+        <div class="sh-tabs" id="st-tabs" role="tablist" aria-label="Мәтіннің түрі">
+          <button type="button" role="tab" data-tab="tpl">Шаблон</button>
+          <button type="button" role="tab" data-tab="font">Қаріп</button>
+          <button type="button" role="tab" data-tab="color">Түс</button>
+          <button type="button" role="tab" data-tab="size">Өлшем</button>
         </div>
-        <p class="sb-pos" id="sb-pos"></p>
-        <div class="chips" id="sb-fonts" role="group" aria-label="Қаріп"></div>
-        <div class="tx-row">
-          <div class="seg seg-s" id="sb-styles" role="group" aria-label="Түрі"></div>
-        </div>
-        <div class="dots" id="sb-colors" role="group" aria-label="Түсі"></div>
+        <button class="ic ic-ok" id="st-ok" type="button" aria-label="Дайын"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg></button>
+      </div>
+      <div class="sh-b" data-tab="tpl"><div class="chips tpls" id="st-tpls" role="group" aria-label="Шаблон"></div></div>
+      <div class="sh-b" data-tab="font"><div class="chips" id="st-fonts" role="group" aria-label="Қаріп"></div></div>
+      <div class="sh-b" data-tab="color">
+        <div class="seg seg-s" id="st-styles" role="group" aria-label="Түрі"></div>
+        <div class="dots" id="st-colors" role="group" aria-label="Түсі"></div>
+      </div>
+      <div class="sh-b" data-tab="size">
         <div class="range">
-          <label for="sb-size">Кіші</label>
-          <input id="sb-size" type="range" min="0" max="100" step="1" value="15">
+          <label for="st-size">Кіші</label>
+          <input id="st-size" type="range" min="0" max="100" step="1" value="30">
           <span aria-hidden="true">Үлкен</span>
         </div>
-        <button class="link link-c" id="sb-clear" type="button">Субтитрді алып тастау</button>
+        <p class="hint">Видеодағы мәтіннің бұрышындағы нүктені тартсаң да өзгереді.</p>
       </div>
+    </div>
+
+    <div class="sheet sheet-w" id="sh-write" hidden>
+      <button class="ic ic-line" id="wr-prev" type="button" aria-label="Алдыңғы жол"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19"/></svg></button>
+      <textarea id="wr-input" rows="1" placeholder="Мәтінді жаз" aria-label="Мәтін" autocomplete="off"></textarea>
+      <button class="ic ic-line" id="wr-next" type="button" aria-label="Келесі жол"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5 L16.5 12 L9.5 19"/></svg></button>
+      <button class="ic ic-ok" id="wr-ok" type="button" aria-label="Дайын"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg></button>
     </div>
   </section>
 

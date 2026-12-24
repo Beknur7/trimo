@@ -105,78 +105,108 @@ dialog .hint { margin: 0 0 18px; }
 .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .2s linear; }
 .busy-n { color: var(--ink2); font-size: 15px; margin: 10px 0 0; font-variant-numeric: tabular-nums; }
 
-/* Редактор */
-.top { display: flex; align-items: center; gap: 8px; padding: 10px 14px 10px 8px; }
-.ic { width: 44px; height: 44px; border: 0; background: transparent; border-radius: 12px; display: grid; place-items: center; }
+/* Редактор: видео үлкен, астында уақыт жолағы, таймлайн, құралдар. Бұлардың биіктігі өзгермейді,
+   сондықтан құрал ашылғанда видео кішіреймейді. */
+#editor { position: relative; }
+.top { display: flex; align-items: center; gap: 8px; padding: 4px 10px 6px 4px; flex: none; }
+.ic { width: 44px; height: 44px; border: 0; background: transparent; border-radius: 12px; display: grid; place-items: center; flex: none; }
 .ic svg { width: 24px; height: 24px; }
-.top-name { flex: 1; min-width: 0; text-align: center; color: var(--ink2); font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-name { flex: 1; min-width: 0; text-align: center; color: var(--ink2); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top-pad { width: 44px; }
+.btn-ink { min-height: 36px; }
 
-.stage { position: relative; flex: 1; min-height: 120px; margin: 0 14px; background: var(--stage); border-radius: 20px; overflow: hidden; }
+.stage { position: relative; flex: 1; min-height: 120px; margin: 0 10px; background: var(--stage); border-radius: 14px; overflow: hidden; }
 .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.play { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; display: grid; place-items: center; color: #FFF8F0; }
-.play svg { width: 68px; height: 68px; padding: 18px; border-radius: 50%; background: rgba(29, 26, 23, .62); transition: opacity .15s ease; }
-.play.is-playing svg { opacity: 0; }
 #ov { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
 
-.times { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 18px 6px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink2); }
-.times b { color: var(--ink); font-weight: 600; }
-.times s { text-decoration-thickness: 1.5px; margin-right: 4px; }
+.bar-row { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 40px; padding: 0 14px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink2); }
+.bar-t { display: flex; gap: 5px; align-items: baseline; white-space: nowrap; }
+.bar-t i { font-style: normal; opacity: .5; }
+.bar-t b { color: var(--ink); font-weight: 600; }
+.bar-t s { opacity: .6; }
+.play { width: 40px; height: 40px; color: var(--ink); }
+.play .i-pause, .play.is-playing .i-play { display: none; }
+.play.is-playing .i-pause { display: block; }
+.bar-r { display: flex; justify-content: flex-end; }
+.pill { min-height: 30px; padding: 0 12px; border-radius: 15px; border: 1.5px solid var(--line); background: transparent; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pill:active { background: var(--accent-soft); }
 
-.tl { position: relative; height: 84px; flex: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; cursor: pointer; }
+.tlw { position: relative; flex: none; height: 136px; }
+.tl { height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; cursor: grab; }
 .tl::-webkit-scrollbar { display: none; }
-.tl-in { height: 84px; }
-.tl canvas { position: sticky; left: 0; display: block; height: 84px; }
+.tl-in { position: relative; height: 100%; }
+.tl canvas { position: sticky; left: 0; display: block; height: 100%; }
+/* Сызық ортада тұрады, астынан таймлайн жылжиды. */
+.head { position: absolute; left: 50%; top: 3px; bottom: 4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); pointer-events: none; }
+.head::before { content: ""; position: absolute; top: -3px; left: -4px; width: 10px; height: 7px; border-radius: 3px; background: var(--ink); }
+/* Таңдалған мәтіннің жолағы: ортасынан тартса жылжиды, шетінен тартса ұзарады. */
+.tl-sel { position: absolute; z-index: 2; height: 20px; border: 2px solid var(--accent); border-radius: 6px; touch-action: none; cursor: grab; }
+.tl-sel .h { position: absolute; top: -9px; bottom: -9px; width: 28px; cursor: ew-resize; }
+.tl-sel .h::after { content: ""; position: absolute; top: 9px; bottom: 9px; width: 9px; border-radius: 4px; background: var(--accent); }
+.tl-sel .h-l { left: -19px; }
+.tl-sel .h-l::after { right: 8px; }
+.tl-sel .h-r { right: -19px; }
+.tl-sel .h-r::after { left: 8px; }
 
-.tabs { display: flex; gap: 4px; margin: 6px 14px 0; padding: 4px; background: var(--line); border-radius: 13px; flex: none; }
-.tabs button { flex: 1; min-width: 0; min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--ink2); font-weight: 600; font-size: 15px; }
-.tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); }
-
-.panel { flex: none; margin: 8px 14px 14px; padding: 14px 16px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
-.panel-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 600; }
-.stat { color: var(--accent); font-weight: 600; font-size: 14.5px; font-variant-numeric: tabular-nums; text-align: right; }
-.range { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 13.5px; color: var(--ink2); }
+.tray { flex: none; height: 84px; border-top: 1px solid var(--line); }
+.dock, .tool { height: 100%; display: flex; align-items: stretch; }
+.dock { justify-content: space-around; padding: 0 8px; }
+.blk { flex: 1; min-width: 60px; max-width: 104px; padding: 0; border: 0; border-radius: 12px; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 500; }
+.blk svg, .ic-line svg, .ic-ok svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.blk:active { background: var(--accent-soft); }
+.blk[disabled] { opacity: .32; pointer-events: none; }
+.blk-b { flex: none; width: 48px; min-width: 48px; color: var(--ink2); border-right: 1px solid var(--line); border-radius: 0; }
+.blks { flex: 1; min-width: 0; display: flex; justify-content: space-around; padding: 0 6px; }
+.tool-b { flex: 1; min-width: 0; padding: 6px 14px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.tool-row { flex-direction: row; align-items: center; gap: 12px; }
+.tool-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 30px; }
+.tool-txt { flex: 1; min-width: 0; }
+.tool-txt p { margin: 0; font-size: 12.5px; line-height: 1.3; }
+.btn-s { flex: none; width: auto; min-height: 44px; padding: 0 16px; font-size: 15px; }
+.stat { color: var(--accent); font-weight: 600; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.sb-t { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+.range { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink2); }
 input[type="range"] { flex: 1; min-width: 0; height: 32px; margin: 0; background: transparent; accent-color: var(--accent); -webkit-appearance: none; appearance: none; }
 input[type="range"]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: var(--line); }
 input[type="range"]::-moz-range-track { height: 5px; border-radius: 3px; background: var(--line); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10.5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
 input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
 
-.sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 15px; cursor: pointer; }
+.sw { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
 .sw i { font-style: normal; color: var(--retake); font-weight: 600; font-variant-numeric: tabular-nums; }
-.sw input { -webkit-appearance: none; appearance: none; flex: none; width: 46px; height: 28px; margin: 0; border-radius: 14px; background: var(--line); position: relative; cursor: pointer; transition: background-color .15s ease; }
-.sw input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); transition: transform .15s ease; }
+.sw input { -webkit-appearance: none; appearance: none; flex: none; width: 42px; height: 26px; margin: 0; border-radius: 13px; background: var(--line); position: relative; cursor: pointer; transition: background-color .15s ease; }
+.sw input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); transition: transform .15s ease; }
 .sw input:checked { background: var(--retake); }
-.sw input:checked::after { transform: translateX(18px); }
+.sw input:checked::after { transform: translateX(16px); }
 
-/* Мәтін */
-.panel-text { max-height: 36dvh; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; scrollbar-width: none; }
-.panel-text::-webkit-scrollbar { display: none; }
-.panel-text .hint { text-align: center; margin-top: 12px; }
-.panel-text .range { margin-top: 6px; }
-.tx-top { display: flex; gap: 8px; align-items: stretch; }
-textarea { flex: 1; min-width: 0; min-height: 46px; resize: none; padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: 500 16px/1.35 var(--sans); }
-textarea:focus-visible { outline-offset: 0; }
-.ic-line { flex: none; height: auto; border: 1.5px solid var(--line); color: var(--ink2); }
-.chips, .dots { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 10px -14px 0; padding: 2px 14px; }
+/* Астыдан шығатын парақ: таймлайнның үстін жабады, видеоға тимейді. */
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding: 4px 12px 10px; background: var(--surface); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -10px 28px rgba(0, 0, 0, .14); }
+#sh-style { height: 152px; }
+.sh-h { display: flex; align-items: center; gap: 6px; }
+.sh-tabs { flex: 1; min-width: 0; display: flex; }
+.sh-tabs button { flex: 1; min-width: 0; min-height: 42px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink2); font-size: 14px; font-weight: 600; }
+.sh-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.ic-ok { color: var(--accent); }
+.ic-ok svg { stroke-width: 2.4; }
+.sh-b { padding-top: 10px; }
+.sh-b .hint { margin: 2px 0 0; text-align: center; font-size: 12.5px; }
+.chips, .dots { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 2px 12px; }
 .chips::-webkit-scrollbar, .dots::-webkit-scrollbar { display: none; }
-.chips button { flex: none; min-height: 42px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px; background: transparent; font-size: 17px; white-space: nowrap; }
+.chips button { flex: none; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px; background: transparent; font-size: 17px; white-space: nowrap; }
 .chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.tx-row { margin-top: 10px; }
+.chips button:active { background: var(--accent-soft); }
+.tpls button, .tpls button:active { min-width: 86px; min-height: 58px; border: 2px solid #1D1A17; background: #1D1A17; font-size: 18px; }
+.tpls button[aria-pressed="true"] { border-color: var(--accent); background: #1D1A17; }
+.tpls button span { padding: 2px 7px; border-radius: 5px; }
 .seg-s { margin-bottom: 0; }
-.seg-s button { min-height: 40px; font-size: 14.5px; }
-.dots button { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: var(--c); }
+.seg-s button { min-height: 38px; font-size: 14px; }
+.dots { margin-top: 10px; }
+.dots button { flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: var(--c); }
 .dots button[aria-pressed="true"] { outline: 2.5px solid var(--accent); outline-offset: 2px; }
-.tx-time { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
-#tx-when { display: block; font-size: 14px; color: var(--ink2); font-variant-numeric: tabular-nums; margin-bottom: 8px; }
-.tx-time-b { display: flex; gap: 6px; }
-.tx-time-b button { flex: 1; min-height: 42px; padding: 0 6px; border: 1.5px solid var(--line); border-radius: 11px; background: transparent; font-size: 13.5px; font-weight: 500; }
-.tx-time-b button:active, .chips button:active { background: var(--accent-soft); }
-.link-c { margin: 12px auto 0; }
-.sb-t { font-weight: 600; margin: 2px 0 12px; }
-#sb-run .btn { margin-top: 14px; min-height: 46px; }
-.sb-pos { margin: 6px 0 0; text-align: center; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
-#p-sub .ic-line { width: 44px; }
+.sheet-w { display: flex; gap: 8px; align-items: stretch; padding-top: 10px; }
+textarea { flex: 1; min-width: 0; min-height: 46px; resize: none; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: 500 16px/1.35 var(--sans); }
+textarea:focus-visible { outline-offset: 0; }
+.ic-line { height: auto; min-height: 46px; border: 1.5px solid var(--line); color: var(--ink2); }
 
 /* Сақтау */
 .ex-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px 24px; }

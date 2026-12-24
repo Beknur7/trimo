@@ -105,3 +105,27 @@ export function makeLines(words, { maxChars = 22, maxWords = 4 } = {}) {
     return { text: l.text, start: l.start, end: Math.max(end, l.start + 0.2) };
   });
 }
+
+// Модельдің өзі берген сөз уақыттарын тазалайды (бөліктің ішіндегі секундтан видеоның секундына).
+// Екі түзету: бөліктің алғашқы сөзі әрқашан 0-ден басталып келеді, оны сөйлеу басталған жерге қоямыз;
+// сөздің соңы келесі сөзге дейін созылып келеді, оны фразаның соңынан асырмаймыз.
+export function stampWords(list, chunk) {
+  const ph = chunk.phrases;
+  const out = [];
+  for (const w of list) {
+    const text = cleanText(w.text);
+    if (!text) continue;
+    let start = chunk.start + Math.max(0, Number(w.start) || 0);
+    let end = chunk.start + Math.max(0, Number(w.end) || 0);
+    if (!out.length) start = Math.max(start, ph[0].start);
+    start = Math.min(start, chunk.end - 0.05);
+    const prev = out[out.length - 1];
+    if (prev && start < prev.start) start = prev.start;
+    const phrase = ph.find((p) => start < p.end - 0.02) || ph[ph.length - 1];
+    if (start >= phrase.start - 0.1) end = Math.min(end, phrase.end);
+    end = Math.max(end, start + 0.08);
+    if (prev && prev.end > start) prev.end = Math.max(prev.start + 0.05, start);
+    out.push({ text, start, end, phrase });
+  }
+  return out;
+}

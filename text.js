@@ -24,6 +24,19 @@ export const STYLES = [
   { key: 'outline', name: 'Жиек' },
   { key: 'box', name: 'Тақта' },
 ];
+// Дайын түрлер: бір басқанда қаріп, түс, өлшем және жолдың ұзындығы бірге қойылады.
+// look — мәтіннің түрі, lines — субтитр жолына неше сөз сыятыны, y — субтитрдің биіктігі.
+export const TEMPLATES = [
+  { key: 'top', name: 'Топ', look: { font: 'jostkz', color: '#FFFFFF', style: 'shadow', size: 0.063, track: -0.035, edge: true }, lines: { maxChars: 22, maxWords: 4 }, y: 0.724 },
+  { key: 'juan', name: 'Жуан', look: { font: 'montserrat', color: '#FFFFFF', style: 'outline', size: 0.058, upper: true }, lines: { maxChars: 18, maxWords: 3 }, y: 0.74 },
+  { key: 'sary', name: 'Сары', look: { font: 'oswald', color: '#FFD400', style: 'outline', size: 0.085, upper: true, track: 0.01 }, lines: { maxChars: 13, maxWords: 2 }, y: 0.7 },
+  { key: 'takta', name: 'Тақта', look: { font: 'golos', color: '#FFFFFF', style: 'box', size: 0.05 }, lines: { maxChars: 22, maxWords: 4 }, y: 0.8 },
+  { key: 'jasyl', name: 'Жасыл', look: { font: 'onest', color: '#FFFFFF', style: 'box', size: 0.048, bg: '#42B834' }, lines: { maxChars: 22, maxWords: 4 }, y: 0.8 },
+  { key: 'kino', name: 'Кино', look: { font: 'playfair', color: '#FFFFFF', style: 'shadow', size: 0.052 }, lines: { maxChars: 28, maxWords: 5 }, y: 0.86 },
+  { key: 'qol', name: 'Қолжазба', look: { font: 'caveat', color: '#FFD400', style: 'shadow', size: 0.09, edge: true }, lines: { maxChars: 20, maxWords: 4 }, y: 0.74 },
+];
+export const LOOK_RESET = { upper: false, track: 0, edge: false, bg: null };
+
 export const SIZE_MIN = 0.035;
 export const SIZE_MAX = 0.22;
 
@@ -93,7 +106,10 @@ export function drawText(g, W, H, item) {
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   g.lineJoin = 'round';
-  const lines = wrap(g, item.text || ' ', W * 0.92);
+  // Әріп арасын тарылту: браузер қолдамаса, жай ғана елемейді.
+  if ('letterSpacing' in g) g.letterSpacing = ((item.track || 0) * px).toFixed(2) + 'px';
+  const text = item.upper ? String(item.text || '').toLocaleUpperCase('kk') : item.text;
+  const lines = wrap(g, text || ' ', W * 0.92);
   const lh = px * 1.22;
   const widths = lines.map((l) => g.measureText(l).width);
   const bw = Math.max(px * 0.5, ...widths);
@@ -104,7 +120,7 @@ export function drawText(g, W, H, item) {
   const padX = px * 0.32;
 
   if (item.style === 'box') {
-    g.fillStyle = light ? 'rgba(12,10,9,0.84)' : 'rgba(255,255,255,0.94)';
+    g.fillStyle = item.bg || (light ? 'rgba(12,10,9,0.84)' : 'rgba(255,255,255,0.94)');
     roundRect(g, cx - bw / 2 - padX, top - px * 0.08, bw + padX * 2, bh + px * 0.16, px * 0.24);
     g.fill();
   }
@@ -115,6 +131,11 @@ export function drawText(g, W, H, item) {
       g.lineWidth = px * 0.17;
       g.strokeText(line, cx, y);
     } else if (item.style === 'shadow') {
+      if (item.edge) {
+        g.strokeStyle = light ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)';
+        g.lineWidth = px * 0.075;
+        g.strokeText(line, cx, y);
+      }
       g.shadowColor = light ? 'rgba(0,0,0,0.62)' : 'rgba(255,255,255,0.55)';
       g.shadowBlur = px * 0.2;
       g.shadowOffsetY = px * 0.05;
