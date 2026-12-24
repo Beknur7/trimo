@@ -92,6 +92,7 @@
     <div class="stage" id="stage">
       <video id="v" class="is-on" playsinline preload="auto"></video>
       <video id="v2" playsinline preload="auto"></video>
+      <canvas id="gl" class="gl" hidden></canvas>
       <canvas id="ov" aria-label="Видео" data-i18n-aria="stage"></canvas>
       <p class="toast" id="toast" role="status" hidden></p>
       <button class="ic full" id="full" type="button" aria-label="Толық экран" data-i18n-aria="full">
@@ -152,6 +153,10 @@
         <button class="blk" id="tab-layer" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 L20 8.5 L12 13 L4 8.5 Z M4.5 12.5 L12 16.7 L19.5 12.5 M4.5 16 L12 20.2 L19.5 16"/></svg>
           <span data-i18n="layer">Қабат</span>
+        </button>
+        <button class="blk" id="tab-look" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9.5" r="5"/><circle cx="15" cy="9.5" r="5"/><circle cx="12" cy="14.5" r="5"/></svg>
+          <span data-i18n="look">Фильтр</span>
         </button>
       </nav>
 
@@ -263,6 +268,32 @@
         <label for="sd-power" data-i18n="sd.weak">Әлсіз</label>
         <input id="sd-power" type="range" min="5" max="100" step="1" value="70">
         <span aria-hidden="true" data-i18n="sd.strong">Күшті</span>
+      </div>
+    </div>
+
+    <div class="sheet" id="sh-look" hidden>
+      <div class="sh-h">
+        <div class="sh-tabs" id="lk-tabs" role="tablist" aria-label="Фильтр" data-i18n-aria="look">
+          <button type="button" role="tab" data-tab="preset" data-i18n="lk.preset">Пресет</button>
+          <button type="button" role="tab" data-tab="filter" data-i18n="look">Фильтр</button>
+          <button type="button" role="tab" data-tab="adj" data-i18n="lk.adj">Баптау</button>
+        </div>
+        <button class="ic ic-ok" id="lk-ok" type="button" aria-label="Дайын" data-i18n-aria="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg></button>
+      </div>
+      <div id="lk-looks">
+        <div class="looks" id="lk-list" role="group" aria-label="Фильтр" data-i18n-aria="look"></div>
+        <div class="range" id="lk-amount-row">
+          <label for="lk-amount" data-i18n="sd.weak">Әлсіз</label>
+          <input id="lk-amount" type="range" min="5" max="100" step="1" value="100">
+          <span aria-hidden="true" data-i18n="sd.strong">Күшті</span>
+        </div>
+      </div>
+      <div id="lk-adjs" hidden>
+        <div class="chips adjs" id="lk-adj" role="group" aria-label="Баптау" data-i18n-aria="lk.adj"></div>
+        <div class="range">
+          <input id="lk-val" type="range" min="-100" max="100" step="1" value="0" aria-label="Мәні" data-i18n-aria="lk.val">
+          <button class="pill" id="lk-reset" type="button" data-i18n="lk.reset">Тазалау</button>
+        </div>
       </div>
     </div>
 

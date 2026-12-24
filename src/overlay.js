@@ -4,6 +4,7 @@ import { $, og, ov, S, T } from './core.js';
 import { fitPlayers, togglePlay, v } from './play.js';
 import { clamp, dropSel, fillStyle, openTool, openWrite, selectText, styleTarget } from './tools.js';
 import { drawShade } from './shade.js';
+import { drawLook } from './look.js';
 import { allItems } from './subtitles.js';
 
 // ---------- Видео үстіндегі қабат: мәтінді көрсетеді, саусақпен жылжытуға, үлкейтуге береді ----------
@@ -37,6 +38,7 @@ export function drawOverlay() {
   const ox = (w - S.width * k) / 2, oy = (h - S.height * k) / 2;
   if (ovRect.ox !== ox || ovRect.oy !== oy || ovRect.k !== k || ovRect.w !== S.width) fitPlayers(ox, oy, S.width * k, S.height * k);
   ovRect = { ox, oy, k, w: S.width };
+  drawLook(ox, oy, S.width * k, S.height * k);
   const items = allItems();
   og.setTransform(dpr * k, 0, 0, dpr * k, ox * dpr, oy * dpr);
   og.save();

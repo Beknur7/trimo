@@ -8,6 +8,7 @@ import { $, outDuration, S, T } from './core.js';
 import { buildFontUi, fillFonts, openFontGroup } from './fontpick.js';
 import { v } from './play.js';
 import { neighbour, placeClip, placeSel, selItem } from './pieces.js';
+import { fillLook } from './lookui.js';
 import { fillShade } from './shade.js';
 import { fillSubPanel } from './subtitles.js';
 
@@ -32,6 +33,8 @@ export function refreshUi() {
   $('p-layer').hidden = S.tab !== 'layer';
   $('sh-shade').hidden = S.sheet !== 'shade';
   if (S.sheet === 'shade') fillShade();
+  $('sh-look').hidden = S.sheet !== 'look';
+  if (S.sheet === 'look') fillLook();
   $('sh-style').hidden = S.sheet !== 'style';
   $('sh-write').hidden = S.sheet !== 'write';
   fillSubPanel();

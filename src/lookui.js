@@ -1,0 +1,104 @@
+// Фильтр парағы: пресеттер, фильтрлер және қолмен баптау (жарық, контраст, қанықтық, жылулық, көмескі, виньетка).
+import { $, S } from './core.js';
+import { makeGrader } from './grade.js';
+import { ADJ, lookOff, lookParams, LOOKS } from './look.js';
+import { v } from './play.js';
+
+// ---------- Фильтр парағы ----------
+
+const TW = 72, TH = 96; // үлгі суреттің өлшемі
+let tab = 'preset';
+let adjKey = 'bright';
+let thumber = null;
+const frame = Object.assign(document.createElement('canvas'), { width: TW, height: TH }); // қазіргі кадрдың кішкентай көшірмесі
+
+// Үлгілер қазіргі кадрдың өзінен жасалады: әр түр видеоңда қалай көрінетіні бірден байқалады.
+function paintThumbs() {
+  const g = frame.getContext('2d');
+  if (v.readyState >= 2 && v.videoWidth) {
+    const k = Math.max(TW / v.videoWidth, TH / v.videoHeight);
+    const w = v.videoWidth * k, h = v.videoHeight * k;
+    g.drawImage(v, (TW - w) / 2, (TH - h) / 2, w, h);
+  } else {
+    const bg = g.createLinearGradient(0, 0, TW, TH);
+    bg.addColorStop(0, '#c9a27e');
+    bg.addColorStop(1, '#4d6a86');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, TW, TH);
+  }
+  thumber ||= makeGrader(Object.assign(document.createElement('canvas'), { width: TW, height: TH }));
+  for (const b of $('lk-list').children) {
+    const to = b.querySelector('canvas').getContext('2d');
+    const p = b.dataset.key && thumber ? lookParams({ key: b.dataset.key, amount: 1, adj: {} }) : null;
+    if (p) thumber.draw(frame, p);
+    to.drawImage(p ? thumber.canvas : frame, 0, 0);
+  }
+}
+
+const sign = (n) => (n > 0 ? '+' + n : String(n));
+
+export function fillLook() {
+  for (const b of $('lk-tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  const isAdj = tab === 'adj';
+  $('lk-looks').hidden = isAdj;
+  $('lk-adjs').hidden = !isAdj;
+  for (const b of $('lk-list').children) {
+    b.hidden = !!b.dataset.tab && b.dataset.tab !== tab;
+    b.setAttribute('aria-pressed', String((b.dataset.key || null) === S.look.key));
+  }
+  $('lk-amount').value = Math.round(S.look.amount * 100);
+  $('lk-amount').disabled = !S.look.key;
+  $('lk-amount-row').classList.toggle('is-off', !S.look.key);
+  for (const b of $('lk-adj').children) {
+    b.setAttribute('aria-pressed', String(b.dataset.key === adjKey));
+    b.querySelector('i').textContent = sign(S.look.adj[b.dataset.key] || 0);
+  }
+  const a = ADJ.find((x) => x.key === adjKey);
+  $('lk-val').min = a.min;
+  $('lk-val').value = S.look.adj[adjKey] || 0;
+  $('lk-reset').disabled = !ADJ.some((x) => S.look.adj[x.key]);
+}
+
+// Парақ ашылғанда: таңдалған түрдің қойындысы ашылады, үлгілер қазіргі кадрдан жаңарады.
+export function openLook() {
+  const cur = LOOKS.find((x) => x.key === S.look.key);
+  if (cur) tab = cur.tab;
+  paintThumbs();
+}
+
+export function buildLookUi() {
+  for (const b of $('lk-tabs').children) b.addEventListener('click', () => { tab = b.dataset.tab; fillLook(); });
+  for (const look of [null, ...LOOKS]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    if (look) { b.dataset.key = look.key; b.dataset.tab = look.tab; }
+    b.appendChild(Object.assign(document.createElement('canvas'), { width: TW, height: TH }));
+    const s = document.createElement('span');
+    s.dataset.i18n = look ? 'look.' + look.key : 'lk.none';
+    b.appendChild(s);
+    b.addEventListener('click', () => {
+      S.look = { ...S.look, key: look ? look.key : null };
+      fillLook();
+    });
+    $('lk-list').appendChild(b);
+  }
+  for (const a of ADJ) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = a.key;
+    const s = document.createElement('span');
+    s.dataset.i18n = 'adj.' + a.key;
+    b.append(s, document.createElement('i'));
+    b.addEventListener('click', () => { adjKey = a.key; fillLook(); });
+    $('lk-adj').appendChild(b);
+  }
+  $('lk-amount').addEventListener('input', (e) => { S.look.amount = Number(e.target.value) / 100; });
+  $('lk-val').addEventListener('input', (e) => {
+    S.look.adj = { ...S.look.adj, [adjKey]: Number(e.target.value) };
+    fillLook();
+  });
+  $('lk-reset').addEventListener('click', () => {
+    S.look = { ...S.look, adj: lookOff().adj };
+    fillLook();
+  });
+}

@@ -10,6 +10,7 @@ import {
 import { $, activeCuts, even, FADE, fail, fmt, fmtSize, outDuration, S, show } from './core.js';
 import { fitAudio } from './audiofit.js';
 import { runsFor } from './clips.js';
+import { makeLookPass } from './look.js';
 import { setBar, UserError } from './open.js';
 import { drawShade } from './shade.js';
 import { v } from './play.js';
@@ -139,6 +140,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
 
     const cv = 'OffscreenCanvas' in window ? new OffscreenCanvas(size.w, size.h) : Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
     const g = cv.getContext('2d', { alpha: false });
+    const lookPass = makeLookPass(size.w, size.h); // фильтр не баптау қойылса, әр кадр боялады
 
     let vCodec = 'avc';
     if (!(await canEncodeVideo('avc', { width: size.w, height: size.h, quality: QUALITY_HIGH }))) {
@@ -188,6 +190,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           g.fillStyle = '#000';
           g.fillRect(0, 0, size.w, size.h);
           sample.drawWithFit(g, { fit: 'contain' });
+          if (lookPass) lookPass(g, cv);
           drawShade(g, size.w, size.h);
           if (texts.length) drawTexts(g, size.w, size.h, texts, run.tl + (from - run.in));
           sample.close();

@@ -22,8 +22,9 @@ export const S = {
   texts: [], sel: null, nextId: 1,
   layer: [], marks: [], piece: null, // қолмен жасалған өзгерістер қабаты, бөлу белгілері, таңдалған бөлік
   tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'clip', 'text', 'sub', 'layer'
-  sheet: null, // астыдан шыққан парақ: null, 'style', 'write', 'shade'
+  sheet: null, // астыдан шыққан парақ: null, 'style', 'write', 'shade', 'look'
   shade: { key: null, power: 0.7 }, // видео үстіндегі градиент (shade.js)
+  look: { key: null, amount: 1, adj: { bright: 0, contrast: 0, sat: 0, warm: 0, fade: 0, vig: 0 } }, // түс: фильтр мен баптау (look.js)
   subBusy: false, subJob: null, subSel: null,
   subs: {
     lines: [], words: null, edited: false,

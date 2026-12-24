@@ -16,6 +16,7 @@ import {
 } from './src/tools.js';
 import { clearSubs, removeLine, runSubs, stepSub, stopSubs } from './src/subtitles.js';
 import { buildShadeUi } from './src/shade.js';
+import { buildLookUi, openLook } from './src/lookui.js';
 import { startTour } from './src/tour.js';
 import { ovBoxes } from './src/overlay.js';
 import { openExport, runExport } from './src/export.js';
@@ -135,6 +136,10 @@ buildShadeUi();
 $('tab-layer').addEventListener('click', () => openTool('layer'));
 $('ly-shade').addEventListener('click', () => { S.sheet = 'shade'; refreshUi(); });
 $('sd-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
+// Фильтр: түс пресеттері мен баптау.
+buildLookUi();
+$('tab-look').addEventListener('click', () => { closeTool(); S.sheet = 'look'; openLook(); refreshUi(); });
+$('lk-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
 // Толық экран: тек видео мен ойнату жолағы қалады.
 $('full').addEventListener('click', () => {
   if ($('editor').classList.toggle('is-full')) closeTool();
