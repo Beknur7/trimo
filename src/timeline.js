@@ -1,10 +1,10 @@
-// Таймлайнды салу: сызғыш, мәтін жолақтары, кадр суреттері, дыбыс толқыны.
-import { ALL_FORMATS, BlobSource, Input, VideoSampleSink } from '../vendor/mediabunny.min.js';
+// Таймлайнды салу: сызғыш, видео жолағы (кадрлары thumbs.js-тен), дыбыс толқыны, мәтін, субтитр және дыбыс жолақтары.
 import { t } from '../i18n.js';
 import { DB_MIN, HOP } from '../detect.js';
-import { canvas, ctx, fmt, PPS, S, tl, TL, TLH, tlIn, Y_CLIP, Y_LANE, Y_WAVE } from './core.js';
+import { canvas, ctx, fmt, PPS, S, tl, TL, tlh, tlIn, Y_CLIP, Y_LANE, Y_WAVE } from './core.js';
 import { segEnd, srcOf } from './clips.js';
-import { placeSel } from './pieces.js';
+import { placeSel } from './selbar.js';
+import { trackName } from './sound.js';
 
 // ---------- Таймлайн ----------
 
@@ -32,7 +32,7 @@ function stripes(color) {
 
 export function readColors() {
   const cs = getComputedStyle(document.documentElement);
-  for (const k of ['bg', 'surface', 'raise', 'stage', 'ink', 'ink2', 'ink3', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
+  for (const k of ['bg', 'surface', 'raise', 'stage', 'ink', 'ink2', 'ink3', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink', 'snd', 'snd-ink', 'sfx', 'sfx-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
   hatch = stripes(C.accent);
   hatch2 = stripes(C.retake);
 }
@@ -41,45 +41,6 @@ export function layoutTimeline() {
   padW = tl.clientWidth / 2;
   tlIn.style.width = Math.ceil(S.duration * PPS + tl.clientWidth) + 'px';
   placeSel();
-}
-
-// Кадр суреттері: әр видеодан бірнеше секунд сайын бір кішкентай сурет аламыз (src.thumbs).
-// Видео қосылғанда қайта шақырылады: бұрын алынған суреттер сақталады, тек жетпейтіні алынады.
-let thumbJob = null;
-export const stopThumbs = () => { thumbJob = null; };
-export async function buildThumbs() {
-  const job = thumbJob = {};
-  if (!S.canDecodeVideo) return;
-  for (const src of [...S.srcs]) {
-    src.thumbStep = Math.max((TL.thumb / PPS) * 2, src.duration / 60);
-    const n = Math.max(1, Math.ceil(src.duration / src.thumbStep));
-    if (src.thumbNext >= n) continue;
-    let input;
-    try {
-      input = new Input({ source: new BlobSource(src.file), formats: ALL_FORMATS });
-      const vt = await input.getPrimaryVideoTrack();
-      const sink = new VideoSampleSink(vt);
-      for (let i = src.thumbNext; i < n; i++) {
-        while (S.abort && thumbJob === job) await new Promise((r) => setTimeout(r, 400)); // сақтау жүріп жатса, кедергі жасамаймыз
-        if (thumbJob !== job) return;
-        const sample = await sink.getSample(Math.min(Math.max(0, src.duration - 0.05), i * src.thumbStep + 0.05));
-        if (thumbJob !== job) { sample?.close(); return; }
-        if (sample) {
-          const c = document.createElement('canvas');
-          c.width = c.height = 96;
-          sample.drawWithFit(c.getContext('2d'), { fit: 'cover' });
-          sample.close();
-          src.thumbs[i] = c;
-        }
-        src.thumbNext = i + 1;
-        await new Promise((r) => setTimeout(r, 0));
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      input?.dispose?.();
-    }
-  }
 }
 
 function rr(x, y, w, h, r) {
@@ -92,11 +53,13 @@ export function draw() {
   const w = tl.clientWidth;
   if (!w) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const TLH = tlh();
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(TLH * dpr)) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(TLH * dpr);
     canvas.style.width = w + 'px';
     canvas.style.height = TLH + 'px';
+    tl.parentElement.style.height = TLH + 'px'; // дыбыс жолағы шыққанда таймлайн биіктейді
     layoutTimeline();
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -159,6 +122,34 @@ export function draw() {
       ctx.restore();
     }
   });
+
+  // Дыбыс жолағы: музыка тұтас жолақ болып, эффектілер оның үстінен шағын белгі болып салынады.
+  if (S.sound.tracks.length) {
+    const y = Y_LANE + 2 * TL.lane + 1;
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = C.line;
+    rr(x0, y, x1 - x0, bh, 5);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    for (const kind of ['music', 'sfx']) {
+      for (const it of S.sound.tracks) {
+        const a = t2x(it.start), b = t2x(it.end);
+        if (it.kind !== kind || b <= 0 || a >= w) continue;
+        const on = it.id === S.trackSel && S.tab === 'track';
+        const bw = Math.max(8, b - a);
+        ctx.fillStyle = on ? C['accent-soft'] : C[kind === 'sfx' ? 'sfx' : 'snd'];
+        rr(a, y, bw, bh, 5);
+        ctx.fill();
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(a + 4, y, Math.max(0, bw - 8), bh);
+        ctx.clip();
+        ctx.fillStyle = on ? C.ink : C[kind === 'sfx' ? 'sfx-ink' : 'snd-ink'];
+        ctx.fillText('♪ ' + trackName(it), Math.max(a, 0) + 7, y + bh / 2 + 0.5);
+        ctx.restore();
+      }
+    }
+  }
 
   // Видео жолағы: үстінде кадрлар, астында дауыс толқыны.
   const clipH = TL.thumb + TL.wave;

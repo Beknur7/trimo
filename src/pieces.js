@@ -1,11 +1,11 @@
-// Бөліктер: бөлу, өшіру, шетінен тарту, мәтін жолағын тарту, таймлайнды басу.
+// Бөліктер: бөлу, өшіру, шетінен тарту, таймлайнды басу (таңдалған жолақтың жақтауы selbar.js-те).
 import { $, activeCuts, cutAt, fmtSec, PPS, S, T, tl, TL, Y_CLIP, Y_LANE } from './core.js';
 import { movePiece } from './clips.js';
 import { justDragged } from './dragpiece.js';
 import { paint, rebuild, resegment } from './editor.js';
 import { landing, pushSeek, seek, v } from './play.js';
 import { laneAdd, padW } from './timeline.js';
-import { addText, clamp, dropSel, openTool, refreshUi, selText } from './tools.js';
+import { addText, clamp, dropSel, openTool, refreshUi } from './tools.js';
 
 // ---------- Бөлу: видеоны сызық тұрған жерден бөледі, бөлікті таңдап өшіруге болады ----------
 
@@ -189,19 +189,23 @@ export function onTimelineClick(e) {
   const slack = 7 / PPS;
   v.pause();
   if (y >= Y_LANE - 2) {
-    const kind = y < Y_LANE + TL.lane ? 'text' : 'sub';
-    const list = kind === 'sub' ? S.subs.lines : S.texts;
+    const kind = y < Y_LANE + TL.lane ? 'text' : y < Y_LANE + 2 * TL.lane ? 'sub' : 'track';
+    const list = kind === 'track' ? S.sound.tracks : kind === 'sub' ? S.subs.lines : S.texts;
     const add = laneAdd[kind];
     const lx = e.clientX - r.left;
     if (add && lx >= add.x - 4 && lx <= add.x + add.w) {
       if (kind === 'text') addText(); else openTool('sub');
       return;
     }
-    const it = [...list].reverse().find((k) => t >= k.start - slack && t <= k.end + slack);
+    const hit = (k) => t >= k.start - slack && t <= k.end + slack;
+    // Дыбыс жолағында эффект музыканың үстінде тұрады, сондықтан алдымен соны іздейміз.
+    const it = (kind === 'track' && [...list].reverse().find((k) => k.kind === 'sfx' && hit(k))) || [...list].reverse().find(hit);
     if (it) {
       seek(clamp(at, it.start + 0.01, Math.max(it.start + 0.01, it.end - 0.02)));
       S.piece = null;
-      if (kind === 'sub') { S.subSel = it.id; S.tab = 'sub'; }
+      S.sheet = null;
+      if (kind === 'track') { S.trackSel = it.id; S.tab = 'track'; }
+      else if (kind === 'sub') { S.subSel = it.id; S.tab = 'sub'; }
       else { S.sel = it.id; S.tab = 'text'; }
       refreshUi();
       return;
@@ -217,56 +221,3 @@ export function onTimelineClick(e) {
     drop();
   }
 }
-
-// Таңдалған мәтіннің (не субтитр жолының) таймлайндағы жақтауы.
-const selEl = $('tl-sel');
-export let selDrag = null;
-
-export function selItem() {
-  if (S.tab === 'text') return selText();
-  if (S.tab === 'sub') return S.subs.lines.find((l) => l.id === S.subSel) || null;
-  return null;
-}
-
-export function placeSel() {
-  const it = selItem();
-  selEl.hidden = !it;
-  if (!it) return;
-  selEl.style.left = (padW + it.start * PPS) + 'px';
-  selEl.style.width = Math.max(8, (it.end - it.start) * PPS) + 'px';
-  selEl.style.top = (Y_LANE + (S.tab === 'text' ? 0 : 1) * TL.lane) + 'px';
-}
-
-selEl.addEventListener('pointerdown', (e) => {
-  const it = selItem();
-  if (!it) return;
-  e.preventDefault();
-  v.pause();
-  let lo = 0, hi = S.duration;
-  if (S.tab === 'sub') {
-    const L = S.subs.lines;
-    const i = L.indexOf(it);
-    if (i > 0) lo = Math.min(it.start, L[i - 1].end);
-    if (i < L.length - 1) hi = Math.max(it.end, L[i + 1].start);
-  }
-  selDrag = { it, mode: e.target.dataset.h || 'm', x: e.clientX, s: it.start, e: it.end, lo, hi };
-  try { selEl.setPointerCapture(e.pointerId); } catch { /* міндетті емес */ }
-});
-selEl.addEventListener('pointermove', (e) => {
-  const d = selDrag;
-  if (!d) return;
-  const dt = (e.clientX - d.x) / PPS;
-  const MIN = 0.2;
-  if (d.mode === 'l') d.it.start = clamp(d.s + dt, d.lo, d.e - MIN);
-  else if (d.mode === 'r') d.it.end = clamp(d.e + dt, d.s + MIN, d.hi);
-  else {
-    const k = clamp(dt, d.lo - d.s, d.hi - d.e);
-    d.it.start = d.s + k;
-    d.it.end = d.e + k;
-  }
-  if (S.tab === 'sub') S.subs.edited = true;
-  placeSel();
-});
-const endSelDrag = () => { selDrag = null; };
-selEl.addEventListener('pointerup', endSelDrag);
-selEl.addEventListener('pointercancel', endSelDrag);

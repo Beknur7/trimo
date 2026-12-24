@@ -7,7 +7,10 @@ import { makeLines } from '../subs.js';
 import { $, outDuration, S, T } from './core.js';
 import { buildFontUi, fillFonts, openFontGroup } from './fontpick.js';
 import { v } from './play.js';
-import { neighbour, placeClip, placeSel, selItem } from './pieces.js';
+import { neighbour, placeClip } from './pieces.js';
+import { placeSel, selItem } from './selbar.js';
+import { stopDemo } from './soundplay.js';
+import { fillMix, fillSounds, fillVol } from './soundui.js';
 import { fillLook } from './lookui.js';
 import { fillShade } from './shade.js';
 import { fillSubPanel } from './subtitles.js';
@@ -25,12 +28,21 @@ export function styleTarget() { return S.tab === 'sub' ? (S.subs.lines.length ? 
 export function refreshUi() {
   if (S.sheet === 'style' && !styleTarget()) S.sheet = null;
   if (S.sheet === 'write' && !selItem()) S.sheet = null;
+  if (S.tab === 'track' && !selItem()) { S.tab = null; S.sheet = null; }
   $('dock').hidden = !!S.tab;
   $('p-cut').hidden = S.tab !== 'cut';
   $('p-clip').hidden = S.tab !== 'clip';
   $('tl-add').hidden = S.tab === 'clip'; // бөлік таңдалғанда оң жақ тұтқаны жаппасын
   $('p-text').hidden = S.tab !== 'text' && S.tab !== 'sub';
   $('p-layer').hidden = S.tab !== 'layer';
+  $('p-sound').hidden = S.tab !== 'sound';
+  $('p-track').hidden = S.tab !== 'track';
+  $('sh-snd').hidden = S.sheet !== 'snd';
+  if (S.sheet === 'snd') fillSounds(); else stopDemo();
+  $('sh-mix').hidden = S.sheet !== 'mix';
+  if (S.sheet === 'mix') fillMix();
+  $('sh-vol').hidden = S.sheet !== 'vol';
+  if (S.sheet === 'vol') fillVol();
   $('sh-shade').hidden = S.sheet !== 'shade';
   if (S.sheet === 'shade') fillShade();
   $('sh-look').hidden = S.sheet !== 'look';
@@ -67,10 +79,11 @@ export function closeTool() {
   refreshUi();
 }
 
-// Таңдалған нәрсе (бөлік, мәтін, субтитр жолы) тұрса, таңдауды алып, құралдар тізіміне қайтады.
+// Таңдалған нәрсе (бөлік, мәтін, субтитр жолы, дыбыс жолы) тұрса, таңдауды алып, құралдар тізіміне қайтады.
 export function dropSel() {
   if (S.tab !== 'clip' && !selItem()) return false;
   S.sel = null;
+  S.trackSel = null;
   closeTool();
   return true;
 }

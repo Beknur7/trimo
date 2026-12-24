@@ -7,7 +7,7 @@ import { loadFont, TEMPLATES } from '../text.js';
 import { $, fail, S, T } from './core.js';
 import { timelinePcm } from './clips.js';
 import { seek, v } from './play.js';
-import { placeSel, selItem } from './pieces.js';
+import { placeSel, selItem } from './selbar.js';
 import { clamp, fillWrite, refreshUi } from './tools.js';
 import { commitSoon } from './history.js';
 

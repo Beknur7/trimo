@@ -8,8 +8,12 @@ import { onPieceEnd, onPieceMove, onPiecePress, pieceDrag } from './src/dragpiec
 import { addFile, openFile } from './src/open.js';
 import { paint, rebuild, recut, refreshStats, toggleCut } from './src/editor.js';
 import { pillCut, pushSeek, resetPill, seek, setPlaying, tick, togglePlay, v, vb } from './src/play.js';
-import { layoutTimeline, stopThumbs } from './src/timeline.js';
-import { deletePiece, onTimelineClick, pieceAt, selItem, shiftPiece, splitHere } from './src/pieces.js';
+import { layoutTimeline } from './src/timeline.js';
+import { stopThumbs } from './src/thumbs.js';
+import { deletePiece, onTimelineClick, pieceAt, shiftPiece, splitHere } from './src/pieces.js';
+import { selItem } from './src/selbar.js';
+import { copyTrack, removeTrack, soundBuf } from './src/sound.js';
+import { buildSoundUi, openSounds } from './src/soundui.js';
 import {
   addText, applyTpl, buildStyleUi, clamp, closeTool, liftSheet, openStyle, openTool, openWrite, refreshUi,
   removeText, selectText,
@@ -140,6 +144,16 @@ $('sd-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
 buildLookUi();
 $('tab-look').addEventListener('click', () => { closeTool(); S.sheet = 'look'; openLook(); refreshUi(); });
 $('lk-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
+// Дыбыс: музыка, эффект, өз файлың, дауыс өңдеу; таңдалған дыбыс жолының құралдары.
+buildSoundUi();
+$('tab-sound').addEventListener('click', () => openTool('sound'));
+$('so-music').addEventListener('click', () => openSounds('music'));
+$('so-sfx').addEventListener('click', () => openSounds('sfx'));
+$('so-voice').addEventListener('click', () => { S.sheet = 'mix'; refreshUi(); });
+for (const id of ['sn-ok', 'mx-ok', 'vl-ok']) $(id).addEventListener('click', () => { S.sheet = null; refreshUi(); });
+$('tk-vol').addEventListener('click', () => { S.sheet = 'vol'; refreshUi(); });
+$('tk-copy').addEventListener('click', () => { copyTrack(); refreshUi(); commit(); });
+$('tk-del').addEventListener('click', () => { removeTrack(); refreshUi(); commit(); });
 // Толық экран: тек видео мен ойнату жолағы қалады.
 $('full').addEventListener('click', () => {
   if ($('editor').classList.toggle('is-full')) closeTool();
@@ -195,4 +209,4 @@ setLang(getLang());
 requestAnimationFrame(tick);
 
 // Сынақ үшін: жергілікті мекенжайда ғана ашық.
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab: openTool, openTool, closeTool, selectText, runSubs, openStyle, openWrite, applyTpl, seek, time: () => T.scrub, video: () => v, splitHere, deletePiece, pieceAt, setLang, t, paint, hist, stepHist, commit, swap: (on) => { T.swapOk = on; T.standbyAt = -2; }, getBoxes: () => ovBoxes, thumbs: () => S.srcs.flatMap((x) => x.thumbs).filter(Boolean).length, addFile, shiftPiece, locate, TEMPLATES };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab: openTool, openTool, closeTool, selectText, runSubs, openStyle, openWrite, applyTpl, seek, time: () => T.scrub, video: () => v, splitHere, deletePiece, pieceAt, setLang, t, paint, hist, stepHist, commit, swap: (on) => { T.swapOk = on; T.standbyAt = -2; }, getBoxes: () => ovBoxes, thumbs: () => S.srcs.flatMap((x) => x.thumbs).filter(Boolean).length, addFile, shiftPiece, locate, TEMPLATES, soundBuf };

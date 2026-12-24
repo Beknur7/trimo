@@ -8,7 +8,7 @@ import { t } from '../i18n.js';
 const KEY = 'trimo-tour2';
 // Қадамдар реті экрандағы жұмыс ретімен бірдей: таспа, бөліктер, құралдар, сақтау.
 // Жазулары i18n.js ішінде: 'tour.N.h' тақырыбы, 'tour.N' түсіндірмесі.
-const STEPS = ['.tlw', '#play', '.tlw', '.tlw', '#tl-add', '#tab-cut', '#tab-split', '#tab-text', '#tab-sub', '#tab-layer', '#tab-look', '.bar-r', '#full', '#save'];
+const STEPS = ['.tlw', '#play', '.tlw', '.tlw', '#tl-add', '#tab-cut', '#tab-split', '#tab-text', '#tab-sub', '#tab-sound', '#tab-layer', '#tab-look', '.bar-r', '#full', '#save'];
 const WIDE = new Set(['.tlw']);
 let el = null;
 let at = 0;

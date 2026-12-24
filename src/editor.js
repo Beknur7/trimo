@@ -2,10 +2,12 @@
 import { t } from '../i18n.js';
 import { $, activeCuts, fmt, fmtSec, outDuration, S, show, T, tl } from './core.js';
 import { lookOff } from './look.js';
+import { soundOff } from './voice.js';
 import { maybeTour } from './tour.js';
 import { autoPauses } from './clips.js';
 import { pushSeek, resetPlayers, setPlaying } from './play.js';
-import { buildThumbs, layoutTimeline, readColors } from './timeline.js';
+import { buildThumbs } from './thumbs.js';
+import { layoutTimeline, readColors } from './timeline.js';
 import { pieceAt } from './pieces.js';
 import { refreshUi } from './tools.js';
 import { stopSubs } from './subtitles.js';
@@ -29,6 +31,8 @@ export function startEditor() {
   S.sel = null;
   S.shade = { key: null, power: 0.7 };
   S.look = lookOff();
+  S.sound = soundOff();
+  S.trackSel = null;
   $('editor').classList.remove('is-full');
   stopSubs();
   S.subs.lines = [];

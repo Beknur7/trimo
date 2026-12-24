@@ -4,12 +4,13 @@ import { getLang, t } from '../i18n.js';
 export const $ = (id) => document.getElementById(id);
 export const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
 // Таймлайнның қабаттары (жоғарыдан төмен): уақыт белгілері, видео жолағы (кадрлар, дауыс толқыны),
-// мәтін жолағы, субтитр жолағы. Реті CapCut-тағыдай: видео үстінде, қосылатын нәрселер астында.
+// мәтін жолағы, субтитр жолағы, дыбыс жолағы (музыка не эффект қосылғанда ғана шығады). Реті CapCut-тағыдай: видео үстінде, қосылатын нәрселер астында.
 export const TL = { ruler: 20, lane: 30, thumb: 44, wave: 20 };
 export const Y_CLIP = TL.ruler;
 export const Y_WAVE = Y_CLIP + TL.thumb;
 export const Y_LANE = Y_WAVE + TL.wave + 4;
-export const TLH = Y_LANE + TL.lane * 2 + 4; // 152 px, styles.css-тегі .tlw биіктігімен бірдей
+// Таймлайнның биіктігі: дыбыс жолы қосылғанда үшінші жолақ шығады (152 → 182 px).
+export const tlh = () => Y_LANE + TL.lane * (S.sound.tracks.length ? 3 : 2) + 4;
 export const FADE = 0.004; // кескен жерде шертпе болмас үшін дыбысты 4 мс-те өшіріп-қосамыз
 
 export const S = {
@@ -21,10 +22,12 @@ export const S = {
   outSize: null, abort: null, resultUrl: null,
   texts: [], sel: null, nextId: 1,
   layer: [], marks: [], piece: null, // қолмен жасалған өзгерістер қабаты, бөлу белгілері, таңдалған бөлік
-  tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'clip', 'text', 'sub', 'layer'
-  sheet: null, // астыдан шыққан парақ: null, 'style', 'write', 'shade', 'look'
+  tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'clip', 'text', 'sub', 'layer', 'sound', 'track' (таңдалған дыбыс жолы)
+  sheet: null, // астыдан шыққан парақ: null, 'style', 'write', 'shade', 'look', 'snd', 'mix', 'vol'
   shade: { key: null, power: 0.7 }, // видео үстіндегі градиент (shade.js)
   look: { key: null, amount: 1, adj: { bright: 0, contrast: 0, sat: 0, warm: 0, fade: 0, vig: 0 } }, // түс: фильтр мен баптау (look.js)
+  sound: { vol: 100, bass: 0, clear: 0, tight: 0, clean: 0, echo: 0, tracks: [] }, // дауыс өңдеу (voice.js) мен дыбыс жолдары (sound.js)
+  trackSel: null,
   subBusy: false, subJob: null, subSel: null,
   subs: {
     lines: [], words: null, edited: false,

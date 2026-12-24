@@ -7,7 +7,7 @@ import { $, fail, S, show, toast } from './core.js';
 import { addSource, newProject } from './clips.js';
 import { resegment, startEditor } from './editor.js';
 import { seek, v } from './play.js';
-import { buildThumbs } from './timeline.js';
+import { buildThumbs } from './thumbs.js';
 import { commit } from './history.js';
 
 // ---------- 1. Видеоны ашу, дауысты талдау ----------

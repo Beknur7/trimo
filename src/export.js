@@ -3,12 +3,12 @@ import { keptSegments } from '../detect.js';
 import { t } from '../i18n.js';
 import { drawTexts, loadFont } from '../text.js';
 import {
-  ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, canEncodeVideo,
+  ALL_FORMATS, AudioSampleSource, BlobSource, BufferTarget, canEncodeVideo,
   CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output,
   QUALITY_HIGH, VideoSampleSink,
 } from '../vendor/mediabunny.min.js';
-import { $, activeCuts, even, FADE, fail, fmt, fmtSize, outDuration, S, show } from './core.js';
-import { fitAudio } from './audiofit.js';
+import { $, activeCuts, even, fail, fmt, fmtSize, outDuration, S, show } from './core.js';
+import { writeAudio } from './exportaudio.js';
 import { runsFor } from './clips.js';
 import { makeLookPass } from './look.js';
 import { setBar, UserError } from './open.js';
@@ -116,7 +116,7 @@ export async function runExport() {
   }
 }
 
-function abortError() {
+export function abortError() {
   return new DOMException(t('stopped'), 'AbortError');
 }
 
@@ -136,7 +136,8 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
     const last = runs[runs.length - 1];
     const total = last.o + last.end - last.in;
     // Дыбыстың пішіні бірінші видеодан алынады, қалғандары соған келтіріледі.
-    const sr = S.srcs[0].sampleRate, ch = S.srcs[0].channels;
+    // Музыка не эффект қосылса, дыбыс стерео жазылады: видеоның өзі моно болса да, музыка тарылмайды.
+    const sr = S.srcs[0].sampleRate, ch = S.sound.tracks.length ? 2 : S.srcs[0].channels;
 
     const cv = 'OffscreenCanvas' in window ? new OffscreenCanvas(size.w, size.h) : Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
     const g = cv.getContext('2d', { alpha: false });
@@ -203,44 +204,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
       videoSource.close();
     })();
 
-    const audioJob = (async () => {
-      if (!audioSource) return;
-      let outFrames = 0;
-      const emit = async (data, len) => {
-        if (len <= 0) return;
-        const out = new AudioSample({ data, format: 'f32-planar', numberOfChannels: ch, sampleRate: sr, timestamp: outFrames / sr });
-        outFrames += len;
-        await audioSource.add(out);
-        out.close();
-      };
-      for (let ri = 0; ri < runs.length; ri++) {
-        const run = runs[ri];
-        const { at } = await tracks(run.src);
-        const stop = Math.round((run.o + run.end - run.in) * sr); // осы бөлік біткенде жаңа видеода неше дыбыс үлгісі болуы керек
-        const begin = outFrames;
-        const fadeIn = ri > 0 || run.in > 0.001;
-        const fadeOut = ri < runs.length - 1 || run.end < run.src.duration - 0.001;
-        for await (const sample of new AudioSampleSink(at).samples(run.in, run.end)) {
-          if (signal.aborted) { sample.close(); throw abortError(); }
-          const data = fitAudio(sample, run, sr, ch, stop - outFrames);
-          sample.close();
-          if (!data) continue;
-          const len = data.length / ch;
-          // Кескен жердің екі шетінде дыбысты жұмсартамыз.
-          for (let i = 0; i < len; i++) {
-            const a = (outFrames - begin + i) / sr, b = (stop - outFrames - i) / sr;
-            let gain = 1;
-            if (fadeIn && a < FADE) gain = Math.max(0, a / FADE);
-            if (fadeOut && b < FADE) gain = Math.min(gain, Math.max(0, b / FADE));
-            if (gain < 1) for (let c = 0; c < ch; c++) data[c * len + i] *= gain;
-          }
-          await emit(data, len);
-        }
-        // Дыбыс видеодан қысқа болса, қалғанын тыныштықпен толтырамыз: әйтпесе келесі бөліктің дыбысы ерте шығады.
-        await emit(new Float32Array((stop - outFrames) * ch), stop - outFrames);
-      }
-      audioSource.close();
-    })();
+    const audioJob = audioSource ? writeAudio(runs, tracks, audioSource, sr, ch, signal) : Promise.resolve();
 
     const results = await Promise.allSettled([videoJob, audioJob]);
     const bad = results.find((r) => r.status === 'rejected');

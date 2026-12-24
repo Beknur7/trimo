@@ -4,7 +4,8 @@ import { keptSegments } from '../detect.js';
 import { $, activeCuts, cutAt, fmt, outTime, PPS, S, T, tl } from './core.js';
 import { locate, segEnd } from './clips.js';
 import { draw } from './timeline.js';
-import { placeSel, selDrag } from './pieces.js';
+import { placeSel, selDrag } from './selbar.js';
+import { soundTick, wakeSound } from './soundplay.js';
 import { clamp, fillWrite } from './tools.js';
 import { curLine } from './subtitles.js';
 import { drawOverlay } from './overlay.js';
@@ -148,6 +149,7 @@ export function togglePlay() {
     const m = locate(T.scrub);
     if (v._seg !== m.seg || Math.abs((v.currentTime || 0) - m.local) > 0.02) put(v, T.scrub, m);
     prime();
+    wakeSound();
     v.play().catch(() => {});
   } else {
     v.pause();
@@ -160,6 +162,7 @@ export const resetPill = () => { pillCut = null; };
 
 // Алдын ала көру: түпнұсқа видео ойнайды, кесілген жерге жеткенде аттап өтеді.
 export function tick() {
+  soundTick();
   if ($('editor').classList.contains('is-on')) {
     if (!v.paused && !v.seeking && v._seg) {
       const t = timeOf(v);
