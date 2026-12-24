@@ -1,5 +1,6 @@
 // Мәтін қарпін таңдау: қаріптер блоктарға бөлінген, астында «барлық мәтінге қою» белгісі.
-import { family, FONT_GROUPS, FONTS, loadFont } from '../text.js';
+import { t } from '../i18n.js';
+import { family, FONT_GROUPS, FONTS, loadFont, loadGroup } from '../text.js';
 import { $, S } from './core.js';
 import { fillStyle, styleTarget } from './tools.js';
 
@@ -7,7 +8,8 @@ import { fillStyle, styleTarget } from './tools.js';
 // Мәтіннің solo белгісі жоқ болса, ол «ортақ»: ортақ мәтіннің қарпін ауыстырса, барлық ортақ мәтін бірге ауысады.
 // Белгіні алып тастаған мәтін жеке қалады, оның қарпі тек өзіне қойылады.
 
-let group = 'kz';
+let group = 'top';
+const NOTES = new Set(['ru', 'en']); // бұл блоктардың қаріптері қазақша жазбайды, астында ескерту тұрады
 const isText = (it) => S.texts.includes(it);
 
 function setFont(it, key) {
@@ -57,12 +59,15 @@ export function openFontGroup(it) {
 
 export function fillFonts(it) {
   if (!it) return;
+  loadGroup(group);
   for (const b of $('st-fgroups').children) b.setAttribute('aria-pressed', String(b.dataset.key === group));
   for (const b of $('st-fonts').children) {
     b.hidden = b.dataset.group !== group;
     b.setAttribute('aria-pressed', String(b.dataset.key === it.font));
   }
-  $('st-fnote').hidden = group !== 'ru';
+  const note = $('st-fnote');
+  note.hidden = !NOTES.has(group);
+  if (!note.hidden) { note.dataset.i18n = `fg.${group}.note`; note.textContent = t(note.dataset.i18n); }
   $('st-all-row').hidden = !isText(it) || S.texts.length < 2;
   $('st-all').checked = !it.solo;
 }

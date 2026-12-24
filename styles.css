@@ -304,7 +304,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 
 /* Астыдан шығатын парақ: таймлайнның үстін жабады, видеоға тимейді. */
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding: 4px 12px 10px; background: var(--surface); border-top: 1px solid var(--line2); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 30px rgba(0, 0, 0, .5); }
-#sh-style { height: 208px; }
+#sh-style { height: 222px; }
 .sh-h { display: flex; align-items: center; gap: 6px; }
 .sh-tabs { flex: 1; min-width: 0; display: flex; }
 .sh-tabs button { flex: 1; min-width: 0; min-height: 42px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink2); font-size: 13px; font-weight: 600; }
@@ -322,12 +322,13 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .tpls button span { padding: 2px 7px; border-radius: 5px; }
 .tpls button span[data-up] { text-transform: uppercase; }
 .seg-s { margin-bottom: 0; }
-.seg-f { gap: 6px; margin-bottom: 8px; }
-.seg.seg-f button { min-height: 32px; font-size: 12.5px; padding: 0 2px; }
+.seg-f { gap: 6px; margin: 0 -12px 8px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+.seg-f::-webkit-scrollbar { display: none; }
+.seg.seg-f button { flex: 1 0 auto; min-height: 32px; font-size: 12.5px; padding: 0 8px; white-space: nowrap; }
 .sw-all input:checked { background: var(--accent); }
 .chips button[hidden] { display: none; }
 .sw-all { justify-content: space-between; margin-top: 6px; padding: 0 2px; color: var(--ink); }
-#st-fnote { margin: 4px 0 0; font-size: 11.5px; text-align: left; }
+#st-fnote { margin: 4px 0 0; font-size: 11.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sw-all[hidden] { display: none; }
 .seg-s button { min-height: 38px; font-size: 13px; }
 .dots { margin-top: 10px; }

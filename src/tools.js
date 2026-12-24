@@ -1,7 +1,7 @@
 // Төменгі құралдар: құралды ашу-жабу, мәтін қосу, стиль мен жазу парақтары.
 import { t } from '../i18n.js';
 import {
-  COLORS, family, FONTS, loadAllFonts, loadFont, LOOK_RESET, SIZE_MAX, SIZE_MIN, STYLES, TEMPLATES,
+  COLORS, family, FONTS, loadFont, loadGroup, LOOK_RESET, SIZE_MAX, SIZE_MIN, STYLES, TEMPLATES,
 } from '../text.js';
 import { makeLines } from '../subs.js';
 import { $, outDuration, S, T } from './core.js';
@@ -187,7 +187,7 @@ export function openStyle() {
   if (!styleTarget()) return;
   if (!fontsAsked) {
     fontsAsked = true;
-    loadAllFonts();
+    loadGroup('top'); // шаблон үлгілері осы блоктың қаріптерімен жазылған
   }
   openFontGroup(styleTarget());
   S.sheet = 'style';
