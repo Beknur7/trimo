@@ -1,0 +1,85 @@
+// Ортақ негіз: өлшемдер, күй (S, T), экрандағы элементтер, ұсақ көмекшілер.
+import { getLang, t } from '../i18n.js';
+
+export const $ = (id) => document.getElementById(id);
+export const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
+// Таймлайнның қабаттары (жоғарыдан төмен): уақыт белгілері, мәтін жолағы, субтитр жолағы, кадрлар, дауыс толқыны.
+export const TL = { ruler: 16, lane: 22, thumb: 44, wave: 22 };
+export const Y_LANE = TL.ruler;
+export const Y_CLIP = Y_LANE + TL.lane * 2 + 4;
+export const Y_WAVE = Y_CLIP + TL.thumb;
+export const TLH = Y_WAVE + TL.wave + 6; // 136 px, styles.css-тегі .tlw биіктігімен бірдей
+export const FADE = 0.004; // кескен жерде шертпе болмас үшін дыбысты 4 мс-те өшіріп-қосамыз
+
+export const S = {
+  file: null, url: null, name: '',
+  duration: 0, width: 0, height: 0,
+  db: null, levels: null,
+  cuts: [], pauses: [], retakes: [], useRetakes: true, strength: 0.5,
+  outSize: null, abort: null, resultUrl: null,
+  texts: [], sel: null, nextId: 1,
+  layer: [], marks: [], piece: null, // қолмен жасалған өзгерістер қабаты, бөлу белгілері, таңдалған бөлік
+  tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'text', 'sub'
+  sheet: null, // астыдан шыққан парақ: null, 'style', 'write'
+  pcm: null, subBusy: false, subJob: null, subSel: null,
+  subs: {
+    lines: [], words: null, edited: false,
+    style: { font: 'jostkz', size: 0.063, color: '#FFFFFF', style: 'shadow', track: -0.035, edge: true, upper: false, bg: null, tpl: 'top', x: 0.5, y: 0.724 },
+  },
+};
+
+// Бірнеше блок өзгертетін уақыт күйі осында тұрады.
+export const T = {
+  scrub: 0,        // сызық астындағы сәт, секунд
+  lastProg: -1,    // соңғы рет өзіміз қойған айналдыру орны
+  userScrollAt: 0, // адам соңғы рет таймлайнды жылжытқан уақыт
+  held: false,     // саусақ таймлайнда не тұтқада тұр
+  primed: false,
+  standbyAt: -2,   // күтіп тұрған ойнатқыш қойылған сәт; -1: керек емес, -2: қайта есептеу керек
+  swapOk: true,
+};
+
+export const ov = $('ov');
+export const og = ov.getContext('2d');
+export const tl = $('tl');
+export const tlIn = $('tl-in');
+export const canvas = $('tlc');
+export const ctx = canvas.getContext('2d');
+
+// ---------- көмекші ----------
+
+export function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('is-on', s.id === id);
+}
+export function fmt(t) {
+  t = Math.max(0, t);
+  const m = Math.floor(t / 60);
+  const s = Math.floor(t % 60);
+  return m + ':' + String(s).padStart(2, '0');
+}
+const tr = t; // fmtSec ішінде t уақытты білдіреді, сондықтан аударма функциясының екінші аты керек
+export function fmtSec(t) {
+  return t.toFixed(1).replace('.', getLang() === 'en' ? '.' : ',') + ' ' + tr('sec');
+}
+export function fmtSize(bytes) {
+  return (bytes / 1048576).toFixed(1).replace('.', getLang() === 'en' ? '.' : ',') + ' ' + t('mb');
+}
+export function even(n) { return Math.max(2, Math.round(n / 2) * 2); }
+export function activeCuts() { return S.cuts.filter((c) => c.on); }
+export function cutAt(t) {
+  for (const c of S.cuts) if (c.on && t >= c.start && t < c.end) return c;
+  return null;
+}
+export function outTime(t) {
+  let cut = 0;
+  for (const c of S.cuts) {
+    if (!c.on) continue;
+    if (t >= c.end) cut += c.end - c.start;
+    else if (t > c.start) cut += t - c.start;
+  }
+  return t - cut;
+}
+export function outDuration() {
+  return S.duration - activeCuts().reduce((a, c) => a + c.end - c.start, 0);
+}
+export function fail(el, msg) { el.textContent = msg; el.hidden = false; }

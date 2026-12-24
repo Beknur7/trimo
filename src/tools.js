@@ -1,0 +1,215 @@
+// Төменгі құралдар: құралды ашу-жабу, мәтін қосу, стиль мен жазу парақтары.
+import { t } from '../i18n.js';
+import {
+  COLORS, family, FONTS, loadAllFonts, loadFont, LOOK_RESET, SIZE_MAX, SIZE_MIN, STYLES, TEMPLATES,
+} from '../text.js';
+import { makeLines } from '../subs.js';
+import { $, fmtSec, outDuration, S, T } from './core.js';
+import { v } from './play.js';
+import { placeClip, placeSel, selItem } from './pieces.js';
+import { fillSubPanel } from './subtitles.js';
+
+// ---------- Құралдар ----------
+
+let fontsAsked = false;
+let styleTab = 'tpl';
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+export function selText() { return S.texts.find((x) => x.id === S.sel) || null; }
+export function styleTarget() { return S.tab === 'sub' ? (S.subs.lines.length ? S.subs.style : null) : S.tab === 'text' ? selText() : null; }
+
+// Экрандағы бәрін қазіргі күйге келтіреді: қай құрал ашық, қай парақ ашық, не таңдалған.
+export function refreshUi() {
+  if (S.sheet === 'style' && !styleTarget()) S.sheet = null;
+  if (S.sheet === 'write' && !selItem()) S.sheet = null;
+  $('dock').hidden = !!S.tab;
+  $('p-cut').hidden = S.tab !== 'cut';
+  $('p-clip').hidden = S.tab !== 'clip';
+  $('p-text').hidden = S.tab !== 'text' && S.tab !== 'sub';
+  $('sh-style').hidden = S.sheet !== 'style';
+  $('sh-write').hidden = S.sheet !== 'write';
+  fillSubPanel();
+  if (S.tab === 'clip' && S.piece) {
+    const len = S.piece.end - S.piece.start;
+    $('cl-len').textContent = t('clip.len', { t: fmtSec(len) });
+    $('cl-del').disabled = outDuration() - len < 0.1; // соңғы қалған бөлікті өшіртпейміз
+  }
+  if (S.sheet === 'style') fillStyle();
+  if (S.sheet === 'write') fillWrite();
+  placeSel();
+  placeClip();
+}
+
+export function openTool(tab) {
+  S.tab = tab;
+  S.sheet = null;
+  S.piece = null;
+  refreshUi();
+}
+
+export function closeTool() {
+  document.activeElement?.blur?.();
+  S.tab = null;
+  S.sheet = null;
+  S.piece = null;
+  refreshUi();
+}
+
+export function selectText(id) {
+  S.sel = id;
+  S.tab = 'text';
+  refreshUi();
+}
+
+export function addText() {
+  v.pause();
+  const prev = selText() || S.texts[S.texts.length - 1];
+  const start = clamp(T.scrub, 0, Math.max(0, S.duration - 0.3));
+  const end = Math.min(S.duration, start + 3);
+  const busy = S.texts.filter((x) => x.start < end && x.end > start).length;
+  const look = prev
+    ? { font: prev.font, size: prev.size, color: prev.color, style: prev.style, upper: prev.upper, track: prev.track, edge: prev.edge, bg: prev.bg, tpl: prev.tpl }
+    : { font: 'montserrat', size: 0.085, color: '#FFFFFF', style: 'shadow', ...LOOK_RESET, tpl: null };
+  const item = { id: S.nextId++, text: t('tx.new'), ...look, x: 0.5, y: clamp(0.3 + busy * 0.12, 0.12, 0.88), start, end };
+  S.texts.push(item);
+  loadFont(item.font).catch(() => {});
+  S.sel = item.id;
+  S.tab = 'text';
+  openWrite(true);
+}
+
+export function removeText() {
+  S.texts = S.texts.filter((x) => x.id !== S.sel);
+  S.sel = null;
+  S.sheet = null;
+  refreshUi();
+}
+
+// Түр парағы: шаблон, қаріп, түс, өлшем. Мәтінге де, субтитрге де ортақ.
+export function buildStyleUi() {
+  const pick = (fn) => () => {
+    const it = styleTarget();
+    if (!it) return;
+    fn(it);
+    fillStyle();
+  };
+  for (const tp of TEMPLATES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = tp.key;
+    const s = document.createElement('span');
+    s.dataset.i18n = 'tpl.' + tp.key;
+    if (tp.look.upper) s.dataset.up = '';
+    const f = FONTS.find((x) => x.key === tp.look.font);
+    s.style.fontFamily = `"${family(tp.look.font)}", var(--sans)`;
+    s.style.fontWeight = f.weight;
+    s.style.color = tp.look.color;
+    if (tp.look.style === 'box') s.style.background = tp.look.bg || '#000';
+    b.appendChild(s);
+    b.addEventListener('click', pick((it) => applyTpl(it, tp)));
+    $('st-tpls').appendChild(b);
+  }
+  for (const f of FONTS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = f.key;
+    b.textContent = f.name;
+    b.style.fontFamily = `"${family(f.key)}", var(--sans)`;
+    b.style.fontWeight = f.weight;
+    b.addEventListener('click', pick((it) => { it.font = f.key; it.tpl = null; loadFont(f.key).catch(() => {}); }));
+    $('st-fonts').appendChild(b);
+  }
+  for (const st of STYLES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = st.key;
+    b.dataset.i18n = 'style.' + st.key;
+    b.addEventListener('click', pick((it) => { it.style = st.key; it.bg = null; it.tpl = null; }));
+    $('st-styles').appendChild(b);
+  }
+  COLORS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = c;
+    b.style.setProperty('--c', c);
+    b.dataset.i18nAria = 'color.' + i;
+    b.addEventListener('click', pick((it) => { it.color = c; it.tpl = null; }));
+    $('st-colors').appendChild(b);
+  });
+  $('st-size').addEventListener('input', (e) => {
+    const it = styleTarget();
+    if (it) it.size = SIZE_MIN + (Number(e.target.value) / 100) * (SIZE_MAX - SIZE_MIN);
+  });
+  for (const b of $('st-tabs').children) {
+    b.addEventListener('click', () => { styleTab = b.dataset.tab; fillStyle(); });
+  }
+}
+
+export function applyTpl(it, tp) {
+  Object.assign(it, LOOK_RESET, tp.look);
+  it.tpl = tp.key;
+  loadFont(it.font).catch(() => {});
+  if (S.tab !== 'sub') return;
+  it.x = 0.5;
+  it.y = tp.y;
+  // Жолға неше сөз сыятыны шаблонға байланысты. Қолмен түзетілген жолдарды бұзбаймыз.
+  if (S.subs.words && !S.subs.edited) setLines(tp.lines);
+}
+
+function setLines(opts) {
+  S.subs.lines = makeLines(S.subs.words, opts).map((l) => ({ ...l, id: S.nextId++ }));
+  S.subSel = null;
+  fillSubPanel();
+  placeSel();
+}
+
+export function fillStyle() {
+  const it = styleTarget();
+  if (!it) return;
+  for (const b of $('st-tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === styleTab));
+  for (const el of $('sh-style').querySelectorAll('.sh-b')) el.hidden = el.dataset.tab !== styleTab;
+  for (const b of $('st-tpls').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.tpl));
+  for (const b of $('st-fonts').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.font));
+  for (const b of $('st-styles').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.style));
+  for (const b of $('st-colors').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.color));
+  $('st-size').value = String(Math.round(((it.size - SIZE_MIN) / (SIZE_MAX - SIZE_MIN)) * 100));
+}
+
+export function openStyle() {
+  if (!styleTarget()) return;
+  if (!fontsAsked) {
+    fontsAsked = true;
+    loadAllFonts();
+  }
+  S.sheet = 'style';
+  refreshUi();
+}
+
+// Жазу парағы: мәтінді не субтитр жолын түзету.
+export function fillWrite() {
+  const it = selItem();
+  if (!it) return;
+  const sub = S.tab === 'sub';
+  $('wr-prev').hidden = !sub;
+  $('wr-next').hidden = !sub;
+  const input = $('wr-input');
+  if (input.value !== it.text) input.value = it.text;
+}
+
+export function openWrite(selectAll) {
+  if (!selItem()) return;
+  v.pause();
+  S.sheet = 'write';
+  refreshUi();
+  const input = $('wr-input');
+  input.focus();
+  if (selectAll === true) input.select();
+}
+
+// Пернетақта шыққанда жазу парағы оның артында қалмасын.
+export function liftSheet() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const hid = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+  $('sh-write').style.transform = hid > 40 ? `translateY(${-Math.round(hid)}px)` : '';
+}
