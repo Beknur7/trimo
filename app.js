@@ -10,7 +10,6 @@ import { t, getLang, setLang, onLang } from './i18n.js';
 import { FONTS, COLORS, STYLES, TEMPLATES, LOOK_RESET, SIZE_MIN, SIZE_MAX, family, loadFont, loadAllFonts, drawTexts } from './text.js';
 
 const $ = (id) => document.getElementById(id);
-const APP_V = '13';
 const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
 // Таймлайнның қабаттары (жоғарыдан төмен): уақыт белгілері, мәтін жолағы, субтитр жолағы, кадрлар, дауыс толқыны.
 const TL = { ruler: 16, lane: 22, thumb: 44, wave: 22 };
@@ -1903,32 +1902,6 @@ function runSplash() {
 }
 runSplash();
 
-// Тексеру беті: мекенжайдың соңына ?d қосса, телефонның күйі басты бетте жазылып шығады.
-if (/[?&]d\b/.test(location.search)) {
-  setTimeout(async () => {
-    const sp = window.__sp || {};
-    const flag = (k) => { try { return sessionStorage.getItem(k) || '-'; } catch { return 'x'; } };
-    let keys = [];
-    try { keys = await caches.keys(); } catch { /* кэш жабық */ }
-    const el = $('dbg');
-    el.textContent = [
-      'trimo ' + APP_V,
-      'html: ' + (document.documentElement.className || '-'),
-      'reduce: ' + matchMedia('(prefers-reduced-motion: reduce)').matches + ' · hidden: ' + sp.hidden,
-      'anim: ' + ((sp.log || []).join(' ') || 'none'),
-      'before reload: ' + flag('trimo-log'),
-      'skip: ' + flag('trimo-skip') + ' · coi: ' + flag('trimo-coi') + ' · iso: ' + self.crossOriginIsolated,
-      'sw: ' + !!navigator.serviceWorker?.controller + ' · ' + keys.join(','),
-      'app: ' + isStandalone + ' · ' + window.innerWidth + 'x' + window.innerHeight,
-      'err: ' + ((sp.err || []).join(' | ') || 'none'),
-      navigator.userAgent.replace(/Mozilla\/5\.0 |\(KHTML, like Gecko\) /g, ''),
-    ].join('\n');
-    el.hidden = false;
-  }, 3200);
-}
-
-requestAnimationFrame(tick);
-
 // ---------- Қосымша етіп орнату ----------
 
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -1992,7 +1965,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (!$('home').classList.contains('is-on') || sessionStorage.getItem('trimo-coi')) return;
     sessionStorage.setItem('trimo-coi', '1');
     sessionStorage.setItem('trimo-skip', '1'); // осы қайта жүктеуде анимация екінші рет ойнамасын
-    sessionStorage.setItem('trimo-log', (window.__sp?.log || []).join(' ').slice(0, 400)); // тексеру беті үшін
     location.reload();
   });
   navigator.serviceWorker.addEventListener('controllerchange', speedUp);

@@ -93,8 +93,6 @@ button, .btn { font: inherit; color: inherit; cursor: pointer; }
 .link { align-self: center; margin-top: 14px; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink3); font-size: 14px; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 5px; }
 .foot { margin: auto 0 0; padding-top: 16px; color: #6C6C72; font-size: 12px; text-align: center; }
 
-#dbg { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 10px; color: var(--ink3); font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-
 /* Ашылу анимациясы. Толығымен осы жерде жүреді, скриптті күтпейді: бет көрінген сәтте басталады.
    Логотип алдымен ортада үлкен тұрады: белгісі сызылып шығады, тақтасы көрінеді, жанынан аты ашылады.
    Сосын жоғарғы бұрыштағы өз орнына барады, ал басты беттің ішіндегісі төменнен көтеріліп шығады.

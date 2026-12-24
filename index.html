@@ -21,7 +21,6 @@
 // Бет өзі қайта жүктелгенде (trimo-skip) өткізіледі, артқы қойындыда ашылса көрінгенше күтеді (wait).
 (function () {
   var c = document.documentElement.classList;
-  var sp = window.__sp = { log: [], err: [], hidden: document.hidden, t0: Date.now() };
   try {
     if (sessionStorage.getItem('trimo-skip')) { sessionStorage.removeItem('trimo-skip'); c.add('no-splash'); }
     var l = localStorage.getItem('trimo-lang');
@@ -35,9 +34,6 @@
       c.remove('wait');
     });
   }
-  // Тексеру беті (?d) үшін: қай анимация қашан басталғаны мен қателер жазылып тұрады.
-  window.addEventListener('error', function (e) { if (sp.err.length < 5) sp.err.push(String(e.message).slice(0, 90)); });
-  document.addEventListener('animationstart', function (e) { if (sp.log.length < 14) sp.log.push(e.animationName + '@' + (Date.now() - sp.t0)); }, true);
 })();
 </script>
 </head>
@@ -66,7 +62,6 @@
     <p id="home-err" class="err" role="alert" hidden></p>
     <button class="link" id="install" type="button" hidden data-i18n="home.install">Қосымша етіп орнату</button>
 
-    <pre id="dbg" hidden></pre>
     <p class="foot" data-i18n="home.foot">Видео телефоннан шықпайды. Бәрі осы құрылғыда өңделеді.</p>
   </section>
 
