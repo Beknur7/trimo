@@ -1,6 +1,6 @@
 // Trimo қабығын сақтайды: интернет жоқта да ашылады.
 // Әрқашан алдымен желіден алады, сондықтан жаңарту бірден келеді.
-const CACHE = 'trimo-v10';
+const CACHE = 'trimo-v11';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'detect.js', 'retake.js', 'text.js', 'subs.js', 'sub-worker.js', 'i18n.js',
   'vendor/mediabunny.min.js', 'fonts/Onest-VF.ttf',
@@ -30,6 +30,12 @@ function isolate(res) {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 
+// Браузердің өз кэшінен ескі файл келмесін: әр файлды серверден сұрап тексереміз (өзгермесе, қайта жүктелмейді).
+// Әйтпесе жаңартудан кейін жаңа бет пен ескі скрипт араласып, қосымша ашылмай қалуы мүмкін.
+function fresh(req) {
+  try { return fetch(new Request(req, { cache: 'no-cache' })); } catch { return fetch(req); }
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
@@ -40,7 +46,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   e.respondWith(
-    fetch(req)
+    fresh(req)
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

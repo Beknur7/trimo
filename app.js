@@ -1671,43 +1671,78 @@ setLang(getLang());
 // ---------- Ашылу анимациясы ----------
 // Логотип сызылып шығады, жанынан «trimo» ашылады, сосын екеуі жоғарғы бұрыштағы орнына барады.
 
+let splashEnded;
+const splashDone = new Promise((r) => { splashEnded = r; });
+
 function runSplash() {
   const sp = $('splash');
   const home = $('home');
+  const root = document.documentElement;
+  let over = false;
   const end = () => {
+    if (over) return;
+    over = true;
     sp.remove();
     home.classList.remove('intro');
-    try { sessionStorage.setItem('trimo-splash', '1'); } catch { /* сақтау жабық */ }
+    splashEnded();
   };
-  if (document.documentElement.classList.contains('no-splash') || !sp.animate) { end(); return; }
-  const lock = $('sp-lock');
-  const r = home.querySelector('.brand').getBoundingClientRect();
-  const W = lock.getBoundingClientRect().width;
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const k = Math.min(2.8, (vw * 0.74) / W);      // ортада тұрғандағы үлкендігі
-  const y = vh * 0.45 - k * 17;
-  const xIcon = vw / 2 - k * 17;                 // алдымен белгінің өзі ортада тұрады
-  const xLock = vw / 2 - (k * W) / 2;            // аты ашылғанда екеуі бірге ортаға келеді
-  const at = (x, yy, sc) => `translate(${x}px, ${yy}px) scale(${sc})`;
-  const T = 2000;
-  const o = { duration: T, fill: 'both' };
-  const io = 'cubic-bezier(.65, 0, .35, 1)', out = 'cubic-bezier(.2, .7, .2, 1)';
-  const all = [
-    $('sp-stem').animate([{ strokeDashoffset: 1, offset: 0 }, { strokeDashoffset: 1, offset: 0.05, easing: io }, { strokeDashoffset: 0, offset: 0.27 }, { strokeDashoffset: 0, offset: 1 }], o),
-    $('sp-bar').animate([{ strokeDashoffset: 1, offset: 0 }, { strokeDashoffset: 1, offset: 0.24, easing: out }, { strokeDashoffset: 0, offset: 0.4 }, { strokeDashoffset: 0, offset: 1 }], o),
-    $('sp-tile').animate([{ opacity: 0, transform: 'scale(.82)', offset: 0 }, { opacity: 0, transform: 'scale(.82)', offset: 0.38, easing: out }, { opacity: 1, transform: 'scale(1)', offset: 0.52 }, { opacity: 1, transform: 'scale(1)', offset: 1 }], o),
-    $('sp-notch').animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.38 }, { opacity: 1, offset: 0.52 }, { opacity: 1, offset: 1 }], o),
-    $('sp-word').animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)', offset: 0 }, { opacity: 0, clipPath: 'inset(0 100% 0 0)', offset: 0.5, easing: out }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', offset: 0.7 }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', offset: 1 }], o),
-    lock.animate([{ transform: at(xIcon, y, k), offset: 0 }, { transform: at(xIcon, y, k), offset: 0.5, easing: out }, { transform: at(xLock, y, k), offset: 0.7 }, { transform: at(xLock, y, k), offset: 0.76, easing: io }, { transform: at(r.left, r.top, 1), offset: 1 }], o),
-    $('sp-bg').animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.78 }, { opacity: 0, offset: 1 }], o),
-  ];
-  // Басты беттің ішіндегісі логотип орнына жақындағанда көтеріліп шығады.
-  const lift = setTimeout(() => home.classList.remove('intro'), T * 0.8);
-  let over = false;
-  const finish = () => { if (over) return; over = true; clearTimeout(lift); end(); };
-  all[5].finished.then(finish, finish);
-  // Күткісі келмеген адам бір басып өткізіп жібереді.
-  sp.addEventListener('pointerdown', () => { for (const a of all) a.finish(); }, { once: true });
+  if (root.classList.contains('no-splash') || !sp.animate) { end(); return; }
+  // Не болса да экран қара күйінде қалып қоймасын.
+  const guard = setTimeout(end, 6000);
+  const start = () => {
+    try { play(); } catch { clearTimeout(guard); end(); }
+  };
+  const play = () => {
+    const lock = $('sp-lock');
+    const r = home.querySelector('.brand').getBoundingClientRect();
+    const W = lock.getBoundingClientRect().width;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const k = Math.min(2.8, (vw * 0.74) / W);      // ортада тұрғандағы үлкендігі
+    const y = vh * 0.45 - k * 17;
+    const xIcon = vw / 2 - k * 17;                 // алдымен белгінің өзі ортада тұрады
+    const xLock = vw / 2 - (k * W) / 2;            // аты ашылғанда екеуі бірге ортаға келеді
+    const at = (x, yy, sc) => `translate(${x}px, ${yy}px) scale(${sc})`;
+    let all;
+    let lift;
+    if (root.classList.contains('calm')) {
+      // Телефонда «қозғалысты азайту» қосулы: ештеңе ұшпайды, логотип жай ғана көрініп, сөнеді.
+      for (const id of ['sp-stem', 'sp-bar']) $(id).style.strokeDashoffset = '0';
+      for (const id of ['sp-tile', 'sp-notch', 'sp-word']) $(id).style.opacity = '1';
+      lock.style.transform = at(xLock, y, k);
+      const T = 1700;
+      all = [
+        lock.animate([{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.72 }, { opacity: 0, offset: 1 }], { duration: T, fill: 'both' }),
+        $('sp-bg').animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.72 }, { opacity: 0, offset: 1 }], { duration: T, fill: 'both' }),
+      ];
+      lift = setTimeout(() => home.classList.remove('intro'), T * 0.72);
+    } else {
+      const T = 2000;
+      const o = { duration: T, fill: 'both' };
+      const io = 'cubic-bezier(.65, 0, .35, 1)', out = 'cubic-bezier(.2, .7, .2, 1)';
+      all = [
+        lock.animate([{ transform: at(xIcon, y, k), offset: 0 }, { transform: at(xIcon, y, k), offset: 0.5, easing: out }, { transform: at(xLock, y, k), offset: 0.7 }, { transform: at(xLock, y, k), offset: 0.76, easing: io }, { transform: at(r.left, r.top, 1), offset: 1 }], o),
+        $('sp-stem').animate([{ strokeDashoffset: 1, offset: 0 }, { strokeDashoffset: 1, offset: 0.05, easing: io }, { strokeDashoffset: 0, offset: 0.27 }, { strokeDashoffset: 0, offset: 1 }], o),
+        $('sp-bar').animate([{ strokeDashoffset: 1, offset: 0 }, { strokeDashoffset: 1, offset: 0.24, easing: out }, { strokeDashoffset: 0, offset: 0.4 }, { strokeDashoffset: 0, offset: 1 }], o),
+        $('sp-tile').animate([{ opacity: 0, transform: 'scale(.82)', offset: 0 }, { opacity: 0, transform: 'scale(.82)', offset: 0.38, easing: out }, { opacity: 1, transform: 'scale(1)', offset: 0.52 }, { opacity: 1, transform: 'scale(1)', offset: 1 }], o),
+        $('sp-notch').animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.38 }, { opacity: 1, offset: 0.52 }, { opacity: 1, offset: 1 }], o),
+        $('sp-word').animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)', offset: 0 }, { opacity: 0, clipPath: 'inset(0 100% 0 0)', offset: 0.5, easing: out }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', offset: 0.7 }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', offset: 1 }], o),
+        $('sp-bg').animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.78 }, { opacity: 0, offset: 1 }], o),
+      ];
+      // Басты беттің ішіндегісі логотип орнына жақындағанда көтеріліп шығады.
+      lift = setTimeout(() => home.classList.remove('intro'), T * 0.8);
+    }
+    const finish = () => { clearTimeout(lift); clearTimeout(guard); end(); };
+    all[0].finished.then(finish, finish);
+    // Күткісі келмеген адам бір басып өткізіп жібереді.
+    sp.addEventListener('pointerdown', () => { for (const a of all) a.finish(); }, { once: true });
+  };
+  // Бет артқы қойындыда ашылса, анимация көрінбей өтіп кетпесін: бет көрінгенде ғана бастаймыз.
+  if (document.visibilityState === 'visible') start();
+  else document.addEventListener('visibilitychange', function seen() {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', seen);
+    start();
+  });
 }
 runSplash();
 
@@ -1768,14 +1803,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   // Сөзді тез тану үшін бет бір рет қайта жүктелуі керек. Мұны тек басты бетте,
   // адам әлі ештеңе баспаған кезде ғана жасаймыз.
+  // Ашылу анимациясы біткенше күтеміз: ортасынан үзіліп, қайта басталмасын.
   let touched = false;
-  window.addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
-  const speedUp = () => {
+  splashDone.then(() => window.addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true }));
+  const speedUp = () => splashDone.then(() => {
     if (self.crossOriginIsolated || !navigator.serviceWorker.controller || touched) return;
     if (!$('home').classList.contains('is-on') || sessionStorage.getItem('trimo-coi')) return;
     sessionStorage.setItem('trimo-coi', '1');
+    sessionStorage.setItem('trimo-skip', '1'); // осы қайта жүктеуде анимация екінші рет ойнамасын
     location.reload();
-  };
+  });
   navigator.serviceWorker.addEventListener('controllerchange', speedUp);
   speedUp();
 }

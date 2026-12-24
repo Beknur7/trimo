@@ -16,12 +16,17 @@
 <link rel="preload" href="fonts/Onest-VF.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <script>
-// Ашылу анимациясы бір сеанста бір рет қана көрсетіледі. Қозғалысты азайтуды сұраған адамға көрсетілмейді.
-try {
-  if (sessionStorage.getItem('trimo-splash') || matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('no-splash');
-  var l = localStorage.getItem('trimo-lang');
-  if (l === 'ru' || l === 'en') document.documentElement.lang = l;
-} catch (e) { document.documentElement.classList.add('no-splash'); }
+// Ашылу анимациясы бет әр ашылғанда ойнайды. Тек бет өзі қайта жүктелгенде (trimo-skip) өткізіледі.
+// Телефонда «қозғалысты азайту» қосулы болса, жеңіл түрі көрсетіледі (calm).
+(function () {
+  var c = document.documentElement.classList;
+  try {
+    if (sessionStorage.getItem('trimo-skip')) { sessionStorage.removeItem('trimo-skip'); c.add('no-splash'); }
+    var l = localStorage.getItem('trimo-lang');
+    if (l === 'ru' || l === 'en') document.documentElement.lang = l;
+  } catch (e) {}
+  try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) c.add('calm'); } catch (e) {}
+})();
 </script>
 </head>
 <body>

@@ -96,7 +96,11 @@ button, .btn { font: inherit; color: inherit; cursor: pointer; }
 .new { transition-delay: .05s; }
 .foot { transition-delay: .12s; }
 
-#splash { position: fixed; inset: 0; z-index: 50; }
+#splash { position: fixed; inset: 0; z-index: 50; animation: sp-gone .01s 8s forwards; }
+/* Скрипт жүктелмей қалса да, қара экран мәңгі тұрмайды: 8 секундтан кейін бет өзі ашылады. */
+@keyframes sp-gone { to { visibility: hidden; } }
+@keyframes sp-show { to { opacity: 1; transform: none; visibility: visible; } }
+.intro .lang, .intro .new, .intro .link, .intro .foot, .intro .brand { animation: sp-show .01s 8s forwards; }
 .no-splash #splash { display: none; }
 .sp-bg { position: absolute; inset: 0; background: var(--bg); }
 .sp-lock { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
