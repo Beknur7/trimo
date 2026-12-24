@@ -1902,6 +1902,8 @@ function runSplash() {
 }
 runSplash();
 
+requestAnimationFrame(tick);
+
 // ---------- Қосымша етіп орнату ----------
 
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
