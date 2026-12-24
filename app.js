@@ -677,7 +677,9 @@ function splitHere() {
   const p = pieceAt(time);
   // Шетке тым жақын жерден бөлмейміз: одан көзге көрінбейтін қиқым шығады.
   if (p && time - p.start > 0.15 && p.end - time > 0.15) S.marks.push(time);
-  showPiece(pieceAt(Math.min(S.duration - 0.01, time + 0.01)));
+  // Сызық кесілген жерде тұрса, бөлетін ештеңе жоқ: одан кейінгі бөлікті таңдап береміз.
+  const c = cutAt(time);
+  showPiece(pieceAt(Math.min(S.duration - 0.01, c ? landing(c) : time + 0.01)));
 }
 
 function deletePiece() {
