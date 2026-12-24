@@ -14,7 +14,9 @@ import {
   addText, applyTpl, buildStyleUi, clamp, closeTool, liftSheet, openStyle, openTool, openWrite, refreshUi,
   removeText, selectText,
 } from './src/tools.js';
-import { clearSubs, runSubs, stepSub, stopSubs } from './src/subtitles.js';
+import { clearSubs, removeLine, runSubs, stepSub, stopSubs } from './src/subtitles.js';
+import { buildShadeUi } from './src/shade.js';
+import { startTour } from './src/tour.js';
 import { ovBoxes } from './src/overlay.js';
 import { openExport, runExport } from './src/export.js';
 import { commit, commitSoon, hist, stepHist } from './src/history.js';
@@ -126,9 +128,19 @@ $('tx-write').addEventListener('click', () => openWrite());
 $('tx-style').addEventListener('click', openStyle);
 // «Авто субтитр»: субтитр бар болса, қазіргі жолы таңдалады; жоқ болса, жасауды ұсынады.
 $('tx-auto').addEventListener('click', () => { v.pause(); S.tab = 'sub'; S.sheet = null; refreshUi(); });
-$('tx-del').addEventListener('click', () => {
-  if (S.tab === 'sub') { clearSubs(); S.tab = 'text'; refreshUi(); } else removeText();
+$('tx-del').addEventListener('click', () => { if (S.tab === 'sub') removeLine(); else removeText(); });
+$('sb-clear').addEventListener('click', () => { clearSubs(); S.tab = 'text'; refreshUi(); });
+// Қабат: видеоның үстіне түсетін нәрселер.
+buildShadeUi();
+$('tab-layer').addEventListener('click', () => openTool('layer'));
+$('ly-shade').addEventListener('click', () => { S.sheet = 'shade'; refreshUi(); });
+$('sd-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
+// Толық экран: тек видео мен ойнату жолағы қалады.
+$('full').addEventListener('click', () => {
+  if ($('editor').classList.toggle('is-full')) closeTool();
+  layoutTimeline();
 });
+$('help').addEventListener('click', () => { v.pause(); closeTool(); startTour(); });
 $('sb-go').addEventListener('click', () => runSubs());
 $('sb-stop').addEventListener('click', () => { stopSubs(); S.tab = 'text'; refreshUi(); });
 $('st-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });

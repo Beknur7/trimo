@@ -26,6 +26,8 @@ export function startEditor() {
   $('rt-row').hidden = !S.retakes.length;
   S.texts = [];
   S.sel = null;
+  S.shade = { key: null, power: 0.7 };
+  $('editor').classList.remove('is-full');
   stopSubs();
   S.subs.lines = [];
   S.subs.words = null;

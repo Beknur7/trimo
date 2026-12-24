@@ -11,6 +11,7 @@ import { $, activeCuts, even, FADE, fail, fmt, fmtSize, outDuration, S, show } f
 import { fitAudio } from './audiofit.js';
 import { runsFor } from './clips.js';
 import { setBar, UserError } from './open.js';
+import { drawShade } from './shade.js';
 import { v } from './play.js';
 import { subItems } from './subtitles.js';
 
@@ -187,6 +188,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           g.fillStyle = '#000';
           g.fillRect(0, 0, size.w, size.h);
           sample.drawWithFit(g, { fit: 'contain' });
+          drawShade(g, size.w, size.h);
           if (texts.length) drawTexts(g, size.w, size.h, texts, run.tl + (from - run.in));
           sample.close();
           await videoSource.add(outTs, dur);

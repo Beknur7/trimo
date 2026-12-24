@@ -123,7 +123,7 @@ export function draw() {
   ctx.textAlign = 'left';
 
   // Мәтін мен субтитр жолақтары.
-  ctx.font = '600 10.5px ' + UI_FONT;
+  ctx.font = '600 12px ' + UI_FONT;
   const bh = TL.lane - 3;
   ['text', 'sub'].forEach((kind, li) => {
     const y = Y_LANE + li * TL.lane + 1;
@@ -138,8 +138,8 @@ export function draw() {
       // Бос жолақта не қосылатыны жазылып тұрады, сол жазуды басса қосады.
       const label = '+  ' + t(kind === 'sub' ? 'tx.auto' : 'tl.text');
       ctx.fillStyle = C.ink3;
-      ctx.fillText(label, x0 + 9, y + bh / 2 + 0.5);
-      laneAdd[kind] = { x: x0, w: Math.ceil(ctx.measureText(label).width) + 22 };
+      ctx.fillText(label, x0 + 11, y + bh / 2 + 0.5);
+      laneAdd[kind] = { x: x0, w: Math.ceil(ctx.measureText(label).width) + 28 };
       return;
     }
     for (const it of list) {

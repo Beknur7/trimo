@@ -5,7 +5,7 @@ import { justDragged } from './dragpiece.js';
 import { paint, rebuild, resegment } from './editor.js';
 import { landing, pushSeek, seek, v } from './play.js';
 import { laneAdd, padW } from './timeline.js';
-import { addText, clamp, openTool, refreshUi, selText } from './tools.js';
+import { addText, clamp, dropSel, openTool, refreshUi, selText } from './tools.js';
 
 // ---------- Бөлу: видеоны сызық тұрған жерден бөледі, бөлікті таңдап өшіруге болады ----------
 
@@ -182,8 +182,8 @@ export function onTimelineClick(e) {
   const r = tl.getBoundingClientRect();
   const y = e.clientY - r.top;
   const t = (e.clientX - r.left + tl.scrollLeft - padW) / PPS;
-  // Бөлік таңдалып тұрғанда басқа жерді басса, таңдау алынады.
-  const drop = () => { if (S.tab === 'clip') showPiece(null); };
+  // Бөлік, мәтін не субтитр жолы таңдалып тұрғанда басқа жерді басса, таңдау алынады.
+  const drop = () => { dropSel(); };
   if (!(t > -0.3 && t < S.duration + 0.3)) { drop(); return; }
   const at = clamp(t, 0, Math.max(0, S.duration - 0.02));
   const slack = 7 / PPS;

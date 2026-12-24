@@ -2,7 +2,8 @@
 import { drawTexts, SIZE_MAX, SIZE_MIN } from '../text.js';
 import { $, og, ov, S, T } from './core.js';
 import { fitPlayers, togglePlay, v } from './play.js';
-import { clamp, closeTool, fillStyle, openTool, openWrite, selectText, styleTarget } from './tools.js';
+import { clamp, dropSel, fillStyle, openTool, openWrite, selectText, styleTarget } from './tools.js';
+import { drawShade } from './shade.js';
 import { allItems } from './subtitles.js';
 
 // ---------- Видео үстіндегі қабат: мәтінді көрсетеді, саусақпен жылжытуға, үлкейтуге береді ----------
@@ -37,12 +38,12 @@ export function drawOverlay() {
   if (ovRect.ox !== ox || ovRect.oy !== oy || ovRect.k !== k || ovRect.w !== S.width) fitPlayers(ox, oy, S.width * k, S.height * k);
   ovRect = { ox, oy, k, w: S.width };
   const items = allItems();
-  if (!items.length) { ovBoxes = []; return; }
   og.setTransform(dpr * k, 0, 0, dpr * k, ox * dpr, oy * dpr);
   og.save();
   og.beginPath();
   og.rect(0, 0, S.width, S.height);
   og.clip();
+  drawShade(og, S.width, S.height);
   ovBoxes = drawTexts(og, S.width, S.height, items, T.scrub);
   og.restore();
   if (drag && snapX) {
@@ -156,8 +157,8 @@ function endTouch(e, cancelled) {
     // Таңдалып тұрған мәтінді тағы бір басса, жазуға ашылады.
     else if (!cancelled && !d.moved && d.wasSel) openWrite();
   } else if (tapDown && !cancelled) {
-    // Бөлік таңдалып тұрса, видеоны басу алдымен таңдауды алады.
-    if (S.tab === 'clip') closeTool(); else togglePlay();
+    // Бөлік, мәтін не субтитр таңдалып тұрса, видеоны басу алдымен таңдауды алады.
+    if (!dropSel()) togglePlay();
   }
   tapDown = false;
 }

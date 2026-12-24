@@ -8,6 +8,7 @@ import { $, outDuration, S, T } from './core.js';
 import { buildFontUi, fillFonts, openFontGroup } from './fontpick.js';
 import { v } from './play.js';
 import { neighbour, placeClip, placeSel, selItem } from './pieces.js';
+import { fillShade } from './shade.js';
 import { fillSubPanel } from './subtitles.js';
 
 // ---------- Құралдар ----------
@@ -28,6 +29,9 @@ export function refreshUi() {
   $('p-clip').hidden = S.tab !== 'clip';
   $('tl-add').hidden = S.tab === 'clip'; // бөлік таңдалғанда оң жақ тұтқаны жаппасын
   $('p-text').hidden = S.tab !== 'text' && S.tab !== 'sub';
+  $('p-layer').hidden = S.tab !== 'layer';
+  $('sh-shade').hidden = S.sheet !== 'shade';
+  if (S.sheet === 'shade') fillShade();
   $('sh-style').hidden = S.sheet !== 'style';
   $('sh-write').hidden = S.sheet !== 'write';
   fillSubPanel();
@@ -38,6 +42,7 @@ export function refreshUi() {
   }
   $('tx-copy').hidden = S.tab !== 'text';
   $('tx-copy').disabled = !selText();
+  $('sb-clear').hidden = S.tab !== 'sub';
   if (S.sheet === 'style') fillStyle();
   if (S.sheet === 'write') fillWrite();
   placeSel();
@@ -57,6 +62,14 @@ export function closeTool() {
   S.sheet = null;
   S.piece = null;
   refreshUi();
+}
+
+// Таңдалған нәрсе (бөлік, мәтін, субтитр жолы) тұрса, таңдауды алып, құралдар тізіміне қайтады.
+export function dropSel() {
+  if (S.tab !== 'clip' && !selItem()) return false;
+  S.sel = null;
+  closeTool();
+  return true;
 }
 
 export function selectText(id) {

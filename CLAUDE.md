@@ -16,9 +16,10 @@
 | `src/pieces.js` | Бөліктер: `pieceAt`, `splitHere`, `deletePiece`, `shiftPiece` (көршісімен орын ауыстыру), шетінен тарту (`#tl-clip`), мәтін жолағын тарту (`#tl-sel`), `onTimelineClick` |
 | `src/dragpiece.js` | Бөлікті басып тұрып сүйреу (0,4 сек ұстаса басталады): `onPiecePress`, `onPieceMove`, `onPieceEnd`, түсетін жер `#tl-drop` |
 | `src/copy.js` | Көшіру: `copyText` (мәтін түрімен бірге), `copyPiece` (бөліктің көшірмесі өзінен кейін) |
-| `src/tools.js` | `refreshUi` (қай құрал, қай парақ ашық), `openTool`, `closeTool`, `addText`, стиль мен жазу парақтары |
+| `src/tools.js` | `refreshUi` (қай құрал, қай парақ ашық), `openTool`, `closeTool`, `dropSel` (басқа жерді басқанда таңдауды алу), `addText`, стиль мен жазу парақтары |
 | `src/fontpick.js` | Мәтін қарпін таңдау: блоктар (`FONT_GROUPS`: kz, it, deco, ru), «Барлық мәтінге қою» (мәтіннің `solo` белгісі) |
-| `src/tour.js` | Бір реттік түсіндірме (6 қадам, `localStorage` `trimo-tour`). Автомат сынақта шықпайды, тек мекенжайда `?tour` тұрса |
+| `src/tour.js` | Қадамдық түсіндірме (13 қадам, `localStorage` `trimo-tour2`, «?» батырмасы қайта ашады). Автомат сынақта шықпайды, тек мекенжайда `?tour` тұрса |
+| `src/shade.js` | Градиент (видео үстіндегі қараңғы қабат): `SHADES` (15 түрі), `drawShade` (алдын ала көру мен сақтауға ортақ), парағы `#sh-shade`. Күйі `S.shade` |
 | `src/subtitles.js` | Авто субтитр: `runSubs`, жұмысшымен хабар алмасу, барысы, `fillSubPanel` |
 | `src/overlay.js` | Видео үстіндегі қабат: мәтінді салу, саусақпен жылжыту, үлкейту |
 | `src/export.js` | Сақтау: `openExport`, `runExport` (Mediabunny арқылы қайта жинау, әр бөлік өз видеосынан) |
@@ -50,5 +51,6 @@
 - `edit.mjs`, `touch.mjs`, `layout.mjs`, `studio.mjs` (Edge, `<мекенжай> <видео>`), `wklayout.mjs` (Safari қозғалтқышы, жасанды күй).
 - Екі видео: `clips.mjs`, `clipsubs.mjs` (Edge, `<мекенжай> <видео> <видео2>`; өлшемі мен дыбыс жиілігі басқа сынақ видеосы `shots/test-wide.mp4`), `wkclips.mjs` (Safari қозғалтқышы).
 - Жаңа мүмкіндіктер: `feat.mjs` (Edge: қаріп, түсіндірме, таңдауды алу, көшіру, сүйреу, қаріп блоктары), `wkfeat.mjs` (Safari қозғалтқышы, саусақ оқиғалары).
+- 1-топ (градиент, таңдауды алу, субтитр жолын өшіру, толық экран, түсіндірме): `g1.mjs` (Edge).
 - Интерфейс қарпі Onest (`fonts/Onest-VF.woff2`, `inter.py` арқылы жасалған); мәтін қаріптері `fonts/t/` (`fonts.py`, `fonts2.py`).
 - Кодты өшіргенде жанындағы жолдарды қара: бір рет `requestAnimationFrame(tick)` бірге өшіп, сайтта сызық жылжымай қалған.

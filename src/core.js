@@ -5,11 +5,11 @@ export const $ = (id) => document.getElementById(id);
 export const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
 // Таймлайнның қабаттары (жоғарыдан төмен): уақыт белгілері, видео жолағы (кадрлар, дауыс толқыны),
 // мәтін жолағы, субтитр жолағы. Реті CapCut-тағыдай: видео үстінде, қосылатын нәрселер астында.
-export const TL = { ruler: 20, lane: 22, thumb: 44, wave: 20 };
+export const TL = { ruler: 20, lane: 30, thumb: 44, wave: 20 };
 export const Y_CLIP = TL.ruler;
 export const Y_WAVE = Y_CLIP + TL.thumb;
 export const Y_LANE = Y_WAVE + TL.wave + 4;
-export const TLH = Y_LANE + TL.lane * 2 + 4; // 136 px, styles.css-тегі .tlw биіктігімен бірдей
+export const TLH = Y_LANE + TL.lane * 2 + 4; // 152 px, styles.css-тегі .tlw биіктігімен бірдей
 export const FADE = 0.004; // кескен жерде шертпе болмас үшін дыбысты 4 мс-те өшіріп-қосамыз
 
 export const S = {
@@ -21,8 +21,9 @@ export const S = {
   outSize: null, abort: null, resultUrl: null,
   texts: [], sel: null, nextId: 1,
   layer: [], marks: [], piece: null, // қолмен жасалған өзгерістер қабаты, бөлу белгілері, таңдалған бөлік
-  tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'text', 'sub'
-  sheet: null, // астыдан шыққан парақ: null, 'style', 'write'
+  tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'clip', 'text', 'sub', 'layer'
+  sheet: null, // астыдан шыққан парақ: null, 'style', 'write', 'shade'
+  shade: { key: null, power: 0.7 }, // видео үстіндегі градиент (shade.js)
   subBusy: false, subJob: null, subSel: null,
   subs: {
     lines: [], words: null, edited: false,

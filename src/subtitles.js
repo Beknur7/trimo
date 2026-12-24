@@ -42,7 +42,6 @@ export function fillSubPanel() {
   if (S.tab === 'sub' && has && !S.subs.lines.some((l) => l.id === S.subSel)) S.subSel = curLine().id;
   const need = !!selItem();
   for (const b of $('p-text').querySelectorAll('[data-need]')) b.disabled = !need;
-  $('tx-del-t').textContent = t(S.tab === 'sub' ? 'tx.delall' : 'tx.del');
 }
 
 export function stepSub(d) {
@@ -165,6 +164,18 @@ export function runSubs(oneThread = false) {
     subFail(t('sb.err.device'), 'worker · ' + String(e.message || 'load').slice(0, 160));
   };
   subWorker.postMessage({ type: 'run', pcm: timelinePcm(), sr: SR, chunks: chunks.map((c) => ({ start: c.start, end: c.end })) });
+}
+
+// Таңдалған бір жолды өшіреді. Соңғы жол өшсе, субтитр түгел тазаланады.
+export function removeLine() {
+  const L = S.subs.lines;
+  const i = L.findIndex((l) => l.id === S.subSel);
+  if (i < 0) return;
+  L.splice(i, 1);
+  if (!L.length) { clearSubs(); S.tab = 'text'; refreshUi(); return; }
+  S.subs.edited = true; // стиль ауысқанда жолдар қайта жасалып, өшірілгені қайтып келмесін
+  S.subSel = L[Math.min(i, L.length - 1)].id;
+  refreshUi();
 }
 
 export function clearSubs() {

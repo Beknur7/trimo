@@ -1,26 +1,35 @@
-// Бір реттік түсіндірме: редактор алғаш ашылғанда не қайда тұрғанын қадам-қадаммен көрсетеді.
+// Қадамдық түсіндірме: редактор алғаш ашылғанда не қайда тұрғанын, не істейтінін бір-бірлеп көрсетеді.
 import { t } from '../i18n.js';
 
 // ---------- Түсіндірме ----------
-// Әр қадам экрандағы бір жерді жарық қалдырып, қасына қысқа жазу қояды. Бір рет көрсетіледі (localStorage).
+// Әр қадам экрандағы бір жерді жарық қалдырып, қасына тақырып пен қысқа жазу қояды.
+// Алғаш рет өзі шығады (localStorage), кейін жоғарыдағы «?» батырмасымен қайта ашылады.
 
-const KEY = 'trimo-tour';
-const STEPS = ['.tlw', '.tlw', '.tlw', '#tl-add', '#dock', '#save'];
+const KEY = 'trimo-tour2';
+// Қадамдар реті экрандағы жұмыс ретімен бірдей: таспа, бөліктер, құралдар, сақтау.
+// Жазулары i18n.js ішінде: 'tour.N.h' тақырыбы, 'tour.N' түсіндірмесі.
+const STEPS = ['.tlw', '#play', '.tlw', '.tlw', '#tl-add', '#tab-cut', '#tab-split', '#tab-text', '#tab-sub', '#tab-layer', '.bar-r', '#full', '#save'];
+const WIDE = new Set(['.tlw']);
 let el = null;
 let at = 0;
 
 function place() {
   const target = document.querySelector(STEPS[at]);
+  target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const r = target.getBoundingClientRect();
-  const pad = at < 3 ? 0 : 6;
+  const pad = WIDE.has(STEPS[at]) ? 0 : 5;
   const hole = el.querySelector('.tour-hole');
   Object.assign(hole.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
   const card = el.querySelector('.tour-card');
+  const last = at === STEPS.length - 1;
   el.querySelector('.tour-n').textContent = `${at + 1} / ${STEPS.length}`;
+  el.querySelector('.tour-h').textContent = t(`tour.${at + 1}.h`);
   el.querySelector('.tour-t').textContent = t('tour.' + (at + 1));
   el.querySelector('.tour-skip').textContent = t('tour.skip');
-  el.querySelector('.tour-skip').hidden = at === STEPS.length - 1;
-  el.querySelector('.tour-next').textContent = t(at === STEPS.length - 1 ? 'tour.ok' : 'tour.next');
+  el.querySelector('.tour-skip').hidden = last;
+  el.querySelector('.tour-prev').textContent = t('tour.prev');
+  el.querySelector('.tour-prev').hidden = at === 0;
+  el.querySelector('.tour-next').textContent = t(last ? 'tour.ok' : 'tour.next');
   // Жазу жарық жердің бос жағына қойылады: төменде тұрса үстіне, жоғарыда тұрса астына.
   const below = r.top + r.height / 2 < window.innerHeight / 2;
   card.style.top = below ? (r.bottom + pad + 14) + 'px' : '';
@@ -39,8 +48,10 @@ export function startTour() {
   at = 0;
   el = document.createElement('div');
   el.className = 'tour';
-  el.innerHTML = '<i class="tour-hole"></i><div class="tour-card" role="dialog" aria-live="polite"><p class="tour-n"></p><p class="tour-t"></p><div class="tour-btns"><button type="button" class="tour-skip"></button><button type="button" class="tour-next"></button></div></div>';
+  el.innerHTML = '<i class="tour-hole"></i><div class="tour-card" role="dialog" aria-live="polite"><p class="tour-n"></p><p class="tour-h"></p><p class="tour-t"></p>'
+    + '<div class="tour-btns"><button type="button" class="tour-skip"></button><span></span><button type="button" class="tour-prev"></button><button type="button" class="tour-next"></button></div></div>';
   el.querySelector('.tour-skip').addEventListener('click', close);
+  el.querySelector('.tour-prev').addEventListener('click', () => { at = Math.max(0, at - 1); place(); });
   el.querySelector('.tour-next').addEventListener('click', () => { if (++at >= STEPS.length) close(); else place(); });
   document.body.appendChild(el);
   window.addEventListener('resize', place);
@@ -53,5 +64,5 @@ export function maybeTour() {
   try { seen = !!localStorage.getItem(KEY); } catch { /* сақтай алмаймыз */ }
   const forced = /[?&]tour\b/.test(location.search);
   if ((seen || navigator.webdriver) && !forced) return;
-  setTimeout(() => { if (document.getElementById('editor').classList.contains('is-on')) startTour(); }, 600);
+  setTimeout(() => { if (document.getElementById('editor').classList.contains('is-on') && !document.getElementById('dock').hidden) startTour(); }, 600);
 }
