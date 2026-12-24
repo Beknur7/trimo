@@ -98,18 +98,24 @@ async function getPart(url, a, b) {
 
 // Үлкен файлдарды алдын ала сақтап қояды: кітапхана оларды кейін жадтан бірден табады.
 // Бірдеңе дұрыс болмаса, үндемей шығамыз: кітапхана файлды өзі әдеттегі жолмен жүктейді.
+let slow = false; // алдын ала сақтау іске аспады: файлды кітапхана өзі жүктейді
 async function prefetch() {
   let cache;
-  try { cache = await caches.open(LIB_CACHE); } catch { return; }
+  try { cache = await caches.open(LIB_CACHE); } catch { slow = true; return; }
   for (const key of await cache.keys().catch(() => [])) {
     if (OLD_MODELS.some((m) => key.url.includes(m))) cache.delete(key).catch(() => {});
   }
   const total = BIG.reduce((a, f) => a + f[1], 0);
+  const mb = (n) => Math.round(n / 1e6);
   let done = 0;
-  const report = () => postMessage({ type: 'load', p: Math.min(0.99, done / total) });
-  for (const [rel, size] of BIG) {
+  // net: шынымен интернеттен жүктеліп жатыр ма, әлде телефонда сақтаулы тұрғаны ашылып жатыр ма.
+  const report = (net) => postMessage({ type: 'load', p: Math.min(0.99, done / total), net, mb: mb(done), of: mb(total) });
+  const have = [];
+  for (const [rel] of BIG) have.push(!!(await cache.match(here(`models/${MODEL}/${rel}`)).catch(() => null)));
+  postMessage({ type: 'store', had: have.every(Boolean) });
+  for (const [i, [rel, size]] of BIG.entries()) {
     const url = here(`models/${MODEL}/${rel}`);
-    if (await cache.match(url).catch(() => null)) { done += size; report(); continue; }
+    if (have[i]) { done += size; report(false); continue; }
     const before = done;
     try {
       const n = Math.ceil(size / PART);
@@ -122,7 +128,7 @@ async function prefetch() {
           const b = Math.min(size, a + PART) - 1;
           parts[i] = await getPart(url, a, b);
           done += b - a + 1;
-          report();
+          report(true);
         }
       }));
       const type = rel.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream';
@@ -130,6 +136,7 @@ async function prefetch() {
     } catch (e) {
       console.warn('prefetch', rel, String(e?.message || e));
       done = before + size;
+      slow = true;
     }
   }
 }
@@ -139,7 +146,16 @@ async function load() {
   const { pipeline } = await lib();
   stage = 'model';
   await prefetch();
-  asr = await pipeline('automatic-speech-recognition', MODEL, { dtype: 'q8', device: 'wasm' });
+  const seen = {};
+  asr = await pipeline('automatic-speech-recognition', MODEL, {
+    dtype: 'q8', device: 'wasm',
+    progress_callback: !slow ? undefined : (x) => {
+      if (x.status !== 'progress' || !/\.onnx$/.test(x.file || '')) return;
+      seen[x.file] = x.loaded;
+      const got = Object.values(seen).reduce((a, n) => a + n, 0);
+      postMessage({ type: 'load', p: Math.min(0.99, got / 76e6), net: true, mb: Math.round(got / 1e6), of: 76 });
+    },
+  });
   postMessage({ type: 'load', p: 1 });
   return asr;
 }

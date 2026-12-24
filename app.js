@@ -34,7 +34,8 @@ const S = {
   },
 };
 
-const v = $('v');
+let v = $('v');    // көрініп, ойнап тұрған ойнатқыш
+let vb = $('v2'); // күтіп тұрған екіншісі: келесі кесіндінің соңында дайын тұрады
 const tl = $('tl');
 const tlIn = $('tl-in');
 const canvas = $('tlc');
@@ -194,8 +195,9 @@ async function readEnvelope(audioTrack, duration, onProgress) {
 
 function startEditor() {
   $('name').textContent = S.name;
-  v.src = S.url;
-  v.load();
+  for (const el of [v, vb]) { el.src = S.url; el.load(); }
+  primed = false;
+  standbyAt = -2;
   S.strength = Number($('strength').value) / 100;
   S.useRetakes = true;
   $('retakes').checked = true;
@@ -278,6 +280,73 @@ function setPlaying(on) {
   $('play').setAttribute('aria-label', on ? 'Тоқтату' : 'Ойнату');
 }
 
+// ---------- Кесілген жерде кідірмей ойнату ----------
+// Бір ойнатқышпен кесіндіден аттап өткенде телефон жаңа жерді іздеп, видео бір сәт тоқтап қалады.
+// Сондықтан екінші ойнатқыш келесі кесіндінің соңында алдын ала дайын тұрады, жеткенде соған ауысамыз.
+
+let primed = false;
+let standbyAt = -2; // күтіп тұрған ойнатқыш қойылған сәт; -1: керек емес, -2: қайта есептеу керек
+let swapOk = true;
+
+// Кесіндіден кейін қай сәтке түсеміз. Кесінділер жалғасып тұрса, бәрінен бірден өтеміз.
+function landing(c) {
+  let to = c.end + 0.001;
+  for (let k = cutAt(to); k && k.end + 0.001 > to; k = cutAt(to)) to = k.end + 0.001;
+  return to;
+}
+
+// Телефон дыбысты видеоны тек саусақ басылған сәтте бастауға рұқсат береді.
+// Сол сәтте екінші ойнатқышты да бір рет қозғап аламыз, кейін өзіміз қоса аламыз.
+function prime() {
+  if (primed) return;
+  primed = true;
+  const b = vb;
+  b.muted = true;
+  let p;
+  try { p = b.play(); } catch { /* рұқсат жоқ: ескі тәсілмен қаламыз */ }
+  const done = () => { if (b !== v) b.pause(); b.muted = false; standbyAt = -2; };
+  if (p && p.then) p.then(done, () => { b.muted = false; });
+  else done();
+}
+
+function prep() {
+  let at = -1;
+  if (swapOk) {
+    const c = activeCuts().find((k) => k.end > scrub + 0.02);
+    if (c) at = landing(c);
+    if (at >= S.duration - 0.05) at = -1;
+  }
+  if (at === standbyAt) return;
+  standbyAt = at;
+  if (at >= 0) { try { vb.currentTime = at; } catch { /* видео әлі дайын емес */ } }
+}
+
+function swapTo(to) {
+  const a = v, b = vb;
+  if (!swapOk || Math.abs(standbyAt - to) > 0.01 || b.seeking || b.readyState < 2 || Math.abs(b.currentTime - to) > 0.06) return false;
+  v = b;
+  vb = a;
+  let p;
+  try { p = b.play(); } catch { p = Promise.reject(); }
+  a.pause();
+  b.classList.add('is-on');
+  a.classList.remove('is-on');
+  scrub = to;
+  standbyAt = -2;
+  // Браузер екіншісін қосуға рұқсат бермесе, біріншісіне қайтып, бұдан былай ескі тәсілмен аттаймыз.
+  p?.catch?.(() => {
+    swapOk = false;
+    if (v !== b) return;
+    v = a;
+    vb = b;
+    a.classList.add('is-on');
+    b.classList.remove('is-on');
+    a.currentTime = to;
+    a.play().catch(() => {});
+  });
+  return true;
+}
+
 function togglePlay() {
   if (v.paused) {
     const kept = keptSegments(activeCuts(), S.duration);
@@ -285,6 +354,7 @@ function togglePlay() {
     const last = kept[kept.length - 1].end;
     if (scrub >= last - 0.05) scrub = kept[0].start;
     if (Math.abs((v.currentTime || 0) - scrub) > 0.02) v.currentTime = scrub;
+    prime();
     v.play().catch(() => {});
   } else {
     v.pause();
@@ -301,12 +371,14 @@ function tick() {
       const t = v.currentTime;
       const c = cutAt(t);
       if (c) {
-        if (c.end >= S.duration - 0.05) { v.pause(); scrub = c.start; v.currentTime = c.start; }
-        else v.currentTime = c.end + 0.001;
+        const to = landing(c);
+        if (to >= S.duration - 0.05) { v.pause(); scrub = c.start; v.currentTime = c.start; }
+        else if (!swapTo(to)) v.currentTime = to;
       } else {
         scrub = t;
       }
     }
+    if (!vb.seeking) prep();
     const want = scrub * PPS;
     if (!tlHeld && performance.now() - userScrollAt > 160 && Math.abs(tl.scrollLeft - want) > 0.6) {
       tl.scrollLeft = want;
@@ -918,7 +990,10 @@ function runSubs(oneThread = false) {
   S.subBusy = true;
   const job = S.subJob = {};
   fillSubPanel();
-  setSubBar('Модель жүктеліп жатыр', 0);
+  setSubBar('Дайындалып жатыр', 0);
+  $('sb-why').hidden = true;
+  // Браузерден модельді өшірмей сақтауды сұраймыз. Бермесе де жұмыс істейді.
+  try { navigator.storage?.persist?.().catch(() => {}); } catch { /* ескі браузер */ }
   const outs = new Array(chunks.length).fill(null);
   try {
     subWorker = subWorker || new Worker(oneThread === true ? 'sub-worker.js?t=1' : 'sub-worker.js', { type: 'module' });
@@ -929,8 +1004,17 @@ function runSubs(oneThread = false) {
   subWorker.onmessage = (e) => {
     if (S.subJob !== job) return;
     const m = e.data;
-    if (m.type === 'load') setSubBar('Модель жүктеліп жатыр', m.p);
-    else if (m.type === 'ready') setSubBar('Сөзді танып жатырмын', 0);
+    if (m.type === 'load') setSubBar(m.net ? `Модель жүктеліп жатыр · ${m.mb} / ${m.of} МБ` : 'Модель ашылып жатыр', m.p);
+    else if (m.type === 'store') {
+      // Бұрын жүктелген еді, бірақ қазір жоқ: браузер сақтамаған. Себебін айтамыз.
+      let before = false;
+      try { before = localStorage.getItem('trimo-model') === '1'; } catch { /* сақтау жабық */ }
+      $('sb-why').hidden = m.had || !before;
+    } else if (m.type === 'ready') {
+      try { localStorage.setItem('trimo-model', '1'); } catch { /* сақтау жабық */ }
+      $('sb-why').hidden = true;
+      setSubBar('Сөзді танып жатырмын', 0);
+    }
     else if (m.type === 'note') console.warn(m.message);
     else if (m.type === 'chunk') {
       outs[m.i] = m;
@@ -1377,11 +1461,14 @@ home.addEventListener('drop', (e) => {
 
 $('back').addEventListener('click', () => { v.pause(); thumbJob = null; show('home'); });
 $('play').addEventListener('click', togglePlay);
-v.addEventListener('play', () => setPlaying(true));
-v.addEventListener('pause', () => setPlaying(false));
-v.addEventListener('ended', () => setPlaying(false));
-v.addEventListener('seeked', () => { if (v.paused) pushSeek(); });
-v.addEventListener('loadeddata', () => { if (v.paused) pushSeek(); });
+// Екі ойнатқыштың қайсысы көрініп тұрса, соның оқиғасын ғана тыңдаймыз.
+for (const el of [v, vb]) {
+  el.addEventListener('play', () => { if (el === v) setPlaying(true); });
+  el.addEventListener('pause', () => { if (el === v) setPlaying(false); });
+  el.addEventListener('ended', () => { if (el === v) setPlaying(false); });
+  el.addEventListener('seeked', () => { if (el === v && v.paused) pushSeek(); });
+  el.addEventListener('loadeddata', () => { if (el === v && v.paused) pushSeek(); });
+}
 
 // Таймлайнды саусақпен жылжытқанда сызық астындағы кадр көрінеді.
 tl.addEventListener('click', onTimelineClick);
@@ -1565,4 +1652,4 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 // Сынақ үшін: жергілікті мекенжайда ғана ашық.
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab: openTool, openTool, closeTool, selectText, runSubs, openStyle, openWrite, applyTpl, seek, time: () => scrub, getBoxes: () => ovBoxes, thumbs: () => thumbs.filter(Boolean).length, TEMPLATES };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration, addText, setTab: openTool, openTool, closeTool, selectText, runSubs, openStyle, openWrite, applyTpl, seek, time: () => scrub, video: () => v, swap: (on) => { swapOk = on; standbyAt = -2; }, getBoxes: () => ovBoxes, thumbs: () => thumbs.filter(Boolean).length, TEMPLATES };
