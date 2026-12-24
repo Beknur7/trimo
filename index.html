@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trimo: паузаны өзі кесетін монтаж</title>
+<meta name="description" content="Видеодағы паузаларды автоматты кесетін жеңіл редактор. Видео телефоннан шықпайды.">
+<meta name="theme-color" content="#F6F1E8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1B1815" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trimo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preload" href="fonts/Onest-VF.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="app">
+
+  <section id="home" class="screen is-on" aria-labelledby="home-h">
+    <div class="brand">
+      <svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="22" fill="#FFF1E6"/><path d="M44 18 V60 Q44 76 60 76 H68" fill="none" stroke="#F0553A" stroke-width="13"/><path d="M24 38 H72" stroke="#F0553A" stroke-width="13"/><polygon points="58,28 76,28 76,50" fill="#FFF1E6"/></svg>
+      <span>trimo</span>
+    </div>
+    <div class="home-body">
+      <h1 id="home-h">Паузаны мен кесейін, сен сөйлей бер.</h1>
+      <p class="lead">Видеоңды таңда. Үнсіз жерлерін тауып, алып тастаймын. Қаласаң, әр паузаны қолмен қайтарасың.</p>
+      <label class="btn btn-main" for="file">Видео таңдау</label>
+      <input id="file" type="file" accept="video/*" class="sr">
+      <p id="home-err" class="err" role="alert" hidden></p>
+    </div>
+    <p class="foot">Видео еш жерге жіберілмейді. Бәрі осы құрылғыда өңделеді.</p>
+  </section>
+
+  <section id="busy" class="screen" aria-live="polite">
+    <div class="busy-box">
+      <p class="busy-t">Дауысты тыңдап жатырмын</p>
+      <div class="bar"><i id="busy-bar"></i></div>
+      <p class="busy-n" id="busy-n">0%</p>
+    </div>
+  </section>
+
+  <section id="editor" class="screen" aria-label="Редактор">
+    <header class="top">
+      <button class="ic" id="back" aria-label="Артқа">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="top-name" id="name"></span>
+      <button class="btn btn-ink" id="save">Сақтау</button>
+    </header>
+
+    <div class="stage" id="stage">
+      <video id="v" playsinline preload="auto"></video>
+      <button class="play" id="play" aria-label="Ойнату">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 V18.5 L19 12 Z" fill="currentColor"/></svg>
+      </button>
+    </div>
+
+    <div class="times">
+      <span id="t-now">0:00</span>
+      <span class="times-r"><s id="t-old"></s> <b id="t-new"></b></span>
+    </div>
+
+    <div class="tl" id="tl" aria-label="Таймлайн. Сызылған жер кесілетін пауза, басса қайта қосылады.">
+      <div class="tl-in" id="tl-in"><canvas id="tlc"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h">
+        <span>Пауза кесу</span>
+        <span class="stat" id="stat" aria-live="polite"></span>
+      </div>
+      <div class="range">
+        <label for="strength">Жұмсақ</label>
+        <input id="strength" type="range" min="0" max="100" step="1" value="50">
+        <span aria-hidden="true">Қатаң</span>
+      </div>
+      <p class="hint" id="hint">Сызылған жерді бассаң, сол пауза орнында қалады.</p>
+    </div>
+  </section>
+
+  <section id="export" class="screen" aria-labelledby="ex-h">
+    <header class="top">
+      <button class="ic" id="ex-back" aria-label="Редакторға қайту">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="top-name" id="ex-h">Сақтау</span>
+      <span class="top-pad"></span>
+    </header>
+
+    <div class="ex-body">
+      <div id="ex-setup">
+        <h2 class="ex-big" id="ex-sum"></h2>
+        <p class="lbl">Сапа</p>
+        <div class="seg" id="ex-q" role="group" aria-label="Сапа"></div>
+        <button class="btn btn-main" id="ex-go">Видеоны жасау</button>
+        <p id="ex-warn" class="err" role="alert" hidden></p>
+      </div>
+
+      <div id="ex-run" hidden>
+        <h2 class="ex-big">Жасап жатырмын</h2>
+        <div class="bar"><i id="ex-bar"></i></div>
+        <p class="busy-n" id="ex-n" aria-live="off">0%</p>
+        <p class="hint">Бітпейінше бұл бетті жаппа, басқа қосымшаға өтпе.</p>
+        <button class="btn btn-line" id="ex-stop">Тоқтату</button>
+      </div>
+
+      <div id="ex-done" hidden>
+        <h2 class="ex-big">Дайын.</h2>
+        <p class="lead" id="ex-info" aria-live="polite"></p>
+        <video id="ex-v" playsinline controls></video>
+        <a class="btn btn-main" id="ex-dl" download>Жүктеп алу</a>
+        <button class="btn btn-line" id="ex-share" hidden>Бөлісу</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

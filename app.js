@@ -1,0 +1,623 @@
+import {
+  Input, Output, ALL_FORMATS, BlobSource, BufferTarget, Mp4OutputFormat,
+  VideoSampleSink, AudioSampleSink, CanvasSource, AudioSampleSource, AudioSample,
+  QUALITY_HIGH, canEncodeVideo, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec,
+} from './vendor/mediabunny.min.js';
+import { HOP, DB_MIN, analyzeLevels, findCuts, keptSegments } from './detect.js';
+
+const $ = (id) => document.getElementById(id);
+const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
+const PAD = 16;
+const TLH = 84;
+const FADE = 0.004; // кескен жерде шертпе болмас үшін дыбысты 4 мс-те өшіріп-қосамыз
+
+const S = {
+  file: null, url: null, name: '',
+  duration: 0, width: 0, height: 0,
+  db: null, levels: null,
+  cuts: [], strength: 0.5,
+  outSize: null, abort: null, resultUrl: null,
+};
+
+const v = $('v');
+const tl = $('tl');
+const tlIn = $('tl-in');
+const canvas = $('tlc');
+const ctx = canvas.getContext('2d');
+
+// ---------- көмекші ----------
+
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('is-on', s.id === id);
+}
+function fmt(t) {
+  t = Math.max(0, t);
+  const m = Math.floor(t / 60);
+  const s = Math.floor(t % 60);
+  return m + ':' + String(s).padStart(2, '0');
+}
+function fmtSec(t) {
+  return t.toFixed(1).replace('.', ',') + ' сек';
+}
+function fmtSize(bytes) {
+  return (bytes / 1048576).toFixed(1).replace('.', ',') + ' МБ';
+}
+function even(n) { return Math.max(2, Math.round(n / 2) * 2); }
+function activeCuts() { return S.cuts.filter((c) => c.on); }
+function cutAt(t) {
+  for (const c of S.cuts) if (c.on && t >= c.start && t < c.end) return c;
+  return null;
+}
+function outTime(t) {
+  let cut = 0;
+  for (const c of S.cuts) {
+    if (!c.on) continue;
+    if (t >= c.end) cut += c.end - c.start;
+    else if (t > c.start) cut += t - c.start;
+  }
+  return t - cut;
+}
+function outDuration() {
+  return S.duration - activeCuts().reduce((a, c) => a + c.end - c.start, 0);
+}
+function fail(el, msg) { el.textContent = msg; el.hidden = false; }
+
+// ---------- 1. Видеоны ашу, дауысты талдау ----------
+
+async function openFile(file) {
+  $('home-err').hidden = true;
+  if (!file) return;
+  show('busy');
+  setBar('busy', 0);
+  let input;
+  try {
+    input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+    const vt = await input.getPrimaryVideoTrack();
+    const at = await input.getPrimaryAudioTrack();
+    if (!vt) throw new UserError('Бұл файлдан видео табылмады. Басқа файл таңдап көр.');
+    if (!at) throw new UserError('Бұл видеода дыбыс жоқ, сондықтан паузаны таба алмаймын.');
+    if (!(await at.canDecode())) throw new UserError('Бұл видеоның дыбыс форматын осы браузер аша алмады.');
+
+    const duration = await input.computeDuration();
+    const db = await readEnvelope(at, duration, (p) => setBar('busy', p));
+
+    if (S.url) URL.revokeObjectURL(S.url);
+    S.file = file;
+    S.name = file.name || 'видео';
+    S.url = URL.createObjectURL(file);
+    S.duration = duration;
+    S.width = vt.displayWidth;
+    S.height = vt.displayHeight;
+    S.db = db;
+    S.levels = analyzeLevels(db);
+    S.canDecodeVideo = await vt.canDecode();
+    startEditor();
+  } catch (e) {
+    console.error(e);
+    show('home');
+    fail($('home-err'), e instanceof UserError ? e.message : 'Видеоны аша алмадым. Басқа файлмен көр.');
+  } finally {
+    input?.dispose?.();
+    $('file').value = '';
+  }
+}
+
+class UserError extends Error {}
+
+function setBar(which, p) {
+  const pct = Math.round(Math.min(1, Math.max(0, p)) * 100);
+  $(which === 'busy' ? 'busy-bar' : 'ex-bar').style.width = pct + '%';
+  $(which === 'busy' ? 'busy-n' : 'ex-n').textContent = pct + '%';
+}
+
+// Әр 10 мс терезенің орташа қуатын дБ-ға айналдырады.
+async function readEnvelope(audioTrack, duration, onProgress) {
+  const n = Math.max(1, Math.ceil(duration / HOP));
+  const sum = new Float64Array(n);
+  const cnt = new Uint32Array(n);
+  const sink = new AudioSampleSink(audioTrack);
+  let buf = new Float32Array(0);
+  let lastUi = 0;
+  for await (const sample of sink.samples()) {
+    const frames = sample.numberOfFrames;
+    const ch = sample.numberOfChannels;
+    const hopFrames = sample.sampleRate * HOP;
+    const base = sample.timestamp * sample.sampleRate;
+    if (buf.length < frames) buf = new Float32Array(frames);
+    for (let c = 0; c < ch; c++) {
+      sample.copyTo(buf, { planeIndex: c, format: 'f32-planar' });
+      for (let i = 0; i < frames; i++) {
+        const k = Math.floor((base + i) / hopFrames);
+        if (k < 0 || k >= n) continue;
+        const x = buf[i];
+        sum[k] += x * x;
+        if (c === 0) cnt[k]++;
+      }
+    }
+    const ts = sample.timestamp;
+    sample.close();
+    const now = performance.now();
+    if (now - lastUi > 120) {
+      lastUi = now;
+      onProgress(ts / duration);
+      await new Promise((r) => setTimeout(r));
+    }
+  }
+  onProgress(1);
+  const db = new Float32Array(n);
+  const ch = audioTrack.numberOfChannels || 1;
+  for (let i = 0; i < n; i++) {
+    const mean = cnt[i] ? sum[i] / (cnt[i] * ch) : 0;
+    db[i] = Math.max(DB_MIN, 10 * Math.log10(mean + 1e-10));
+  }
+  return db;
+}
+
+// ---------- 2. Редактор ----------
+
+function startEditor() {
+  $('name').textContent = S.name;
+  v.src = S.url;
+  v.load();
+  S.strength = Number($('strength').value) / 100;
+  recut();
+  show('editor');
+  tlIn.style.width = Math.ceil(S.duration * PPS + PAD * 2) + 'px';
+  tl.scrollLeft = 0;
+  readColors();
+  setPlaying(false);
+  draw();
+}
+
+function recut() {
+  S.cuts = findCuts(S.db, S.duration, S.strength, S.levels).map((c) => ({ ...c, on: true }));
+  refreshStats();
+}
+
+function refreshStats() {
+  const on = activeCuts();
+  const saved = on.reduce((a, c) => a + c.end - c.start, 0);
+  $('stat').textContent = on.length ? `${on.length} пауза · ${fmtSec(saved)} қысқарды` : '';
+  $('t-old').textContent = on.length ? fmt(S.duration) : '';
+  $('t-new').textContent = fmt(outDuration());
+  let hint = 'Сызылған жерді бассаң, сол пауза орнында қалады.';
+  if (!S.cuts.length) {
+    hint = S.levels.range < 10
+      ? 'Бұл видеода анық пауза жоқ сияқты: дауыс пен тыныштықтың айырмасы тым аз.'
+      : 'Пауза табылмады. Жүгірткіні оңға жылжытып көр.';
+  }
+  $('hint').textContent = hint;
+}
+
+function setPlaying(on) {
+  $('play').classList.toggle('is-playing', on);
+  $('play').setAttribute('aria-label', on ? 'Тоқтату' : 'Ойнату');
+}
+
+function togglePlay() {
+  if (v.paused) {
+    const kept = keptSegments(activeCuts(), S.duration);
+    if (!kept.length) return;
+    const last = kept[kept.length - 1].end;
+    if (v.currentTime >= last - 0.05) v.currentTime = kept[0].start;
+    v.play().catch(() => {});
+  } else {
+    v.pause();
+  }
+}
+
+// Алдын ала көру: түпнұсқа видео ойнайды, кесілген жерге жеткенде аттап өтеді.
+function tick() {
+  if ($('editor').classList.contains('is-on')) {
+    const t = v.currentTime;
+    if (!v.paused && !v.seeking) {
+      const c = cutAt(t);
+      if (c) {
+        if (c.end >= S.duration - 0.05) { v.pause(); v.currentTime = c.start; }
+        else v.currentTime = c.end + 0.001;
+      }
+      const w = tl.clientWidth;
+      const want = t * PPS + PAD - w * 0.35;
+      tl.scrollLeft = Math.max(0, want);
+    }
+    $('t-now').textContent = fmt(outTime(t));
+    draw();
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---------- Таймлайн ----------
+
+const C = {};
+let hatch = null;
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ['surface', 'ink', 'ink2', 'line', 'accent', 'accent-soft']) C[k] = cs.getPropertyValue('--' + k).trim();
+  const p = document.createElement('canvas');
+  p.width = p.height = 8;
+  const g = p.getContext('2d');
+  g.strokeStyle = C.accent;
+  g.globalAlpha = 0.55;
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(-2, 10); g.lineTo(10, -2);
+  g.moveTo(-6, 6); g.lineTo(6, -6);
+  g.moveTo(2, 14); g.lineTo(14, 2);
+  g.stroke();
+  hatch = ctx.createPattern(p, 'repeat');
+}
+
+function draw() {
+  if (!S.db) return;
+  const w = tl.clientWidth;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(TLH * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(TLH * dpr);
+    canvas.style.width = w + 'px';
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, TLH);
+
+  const sx = tl.scrollLeft;
+  const t2x = (t) => t * PPS + PAD - sx;
+  const x0 = Math.max(0, t2x(0));
+  const x1 = Math.min(w, t2x(S.duration));
+  const top = 6, h = 58, mid = top + h / 2;
+
+  ctx.fillStyle = C.surface;
+  ctx.fillRect(x0, top, x1 - x0, h);
+
+  for (const c of S.cuts) {
+    const a = Math.max(x0, t2x(c.start));
+    const b = Math.min(x1, t2x(c.end));
+    if (b <= 0 || a >= w || b <= a) continue;
+    if (c.on) {
+      ctx.fillStyle = C['accent-soft'];
+      ctx.fillRect(a, top, b - a, h);
+      ctx.fillStyle = hatch;
+      ctx.fillRect(a, top, b - a, h);
+    } else {
+      ctx.strokeStyle = C.ink2;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(a + 0.5, top + 0.5, Math.max(1, b - a - 1), h - 1);
+      ctx.setLineDash([]);
+    }
+  }
+
+  // Дауыс толқыны: 3 px сайын бір бағана.
+  const step = 3;
+  const lv = S.levels;
+  const span = Math.max(12, lv.range);
+  const g0 = Math.floor((x0 + sx - PAD) / step) * step;
+  for (let gx = g0; gx - sx + PAD < x1; gx += step) {
+    const x = gx - sx + PAD;
+    const ta = gx / PPS, tb = (gx + step) / PPS;
+    const i0 = Math.max(0, Math.floor(ta / HOP));
+    const i1 = Math.min(S.db.length, Math.ceil(tb / HOP));
+    let m = DB_MIN;
+    for (let i = i0; i < i1; i++) if (S.db[i] > m) m = S.db[i];
+    const norm = Math.min(1, Math.max(0, (m - lv.floor) / span));
+    const bh = 3 + norm * (h - 14);
+    ctx.globalAlpha = cutAt((ta + tb) / 2) ? 0.28 : 0.82;
+    ctx.fillStyle = C.ink;
+    ctx.fillRect(x, mid - bh / 2, 2, bh);
+  }
+  ctx.globalAlpha = 1;
+
+  // Секунд белгілері.
+  ctx.fillStyle = C.ink2;
+  ctx.font = '11px Onest, system-ui, sans-serif';
+  ctx.textBaseline = 'alphabetic';
+  const s0 = Math.max(0, Math.floor((sx - PAD) / PPS));
+  const s1 = Math.min(Math.floor(S.duration), Math.ceil((sx + w) / PPS));
+  for (let s = s0; s <= s1; s++) {
+    const x = t2x(s);
+    if (s % 5 === 0) ctx.fillText(fmt(s), x + 3, TLH - 4);
+    ctx.globalAlpha = s % 5 === 0 ? 0.8 : 0.35;
+    ctx.fillRect(x, top + h + 2, 1, s % 5 === 0 ? 7 : 4);
+    ctx.globalAlpha = 1;
+  }
+
+  // Ойнатқыш сызығы.
+  const px = t2x(v.currentTime || 0);
+  ctx.fillStyle = C.accent;
+  ctx.fillRect(px - 1, 0, 2, top + h + 6);
+  ctx.beginPath();
+  ctx.arc(px, 3, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function onTimelineClick(e) {
+  const r = tl.getBoundingClientRect();
+  const t = (e.clientX - r.left + tl.scrollLeft - PAD) / PPS;
+  const slack = 7 / PPS;
+  const c = S.cuts.find((k) => t >= k.start - slack && t <= k.end + slack);
+  if (c) {
+    c.on = !c.on;
+    refreshStats();
+  } else {
+    v.currentTime = Math.min(S.duration, Math.max(0, t));
+  }
+  draw();
+}
+
+// ---------- 3. Сақтау ----------
+
+function openExport() {
+  v.pause();
+  const kept = keptSegments(activeCuts(), S.duration);
+  $('ex-warn').hidden = true;
+  $('ex-setup').hidden = false;
+  $('ex-run').hidden = true;
+  $('ex-done').hidden = true;
+  $('ex-sum').textContent = activeCuts().length
+    ? `${fmt(S.duration)} видео ${fmt(outDuration())} болады.`
+    : `Видео ${fmt(S.duration)}, пауза кесілмейді.`;
+
+  const short = Math.min(S.width, S.height);
+  const sizes = [];
+  const add = (label, target) => {
+    const k = Math.min(1, target / short);
+    sizes.push({ label, w: even(S.width * k), h: even(S.height * k) });
+  };
+  if (short > 720) add('720p', 720);
+  if (short > 1080) add('1080p', 1080);
+  else sizes.push({ label: short === 1080 ? '1080p' : 'Түпнұсқа', w: even(S.width), h: even(S.height) });
+  S.outSize = sizes[sizes.length - 1];
+
+  const box = $('ex-q');
+  box.textContent = '';
+  for (const s of sizes) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = `${s.label} · ${s.w}×${s.h}`;
+    b.setAttribute('aria-pressed', String(s === S.outSize));
+    b.addEventListener('click', () => {
+      S.outSize = s;
+      for (const o of box.children) o.setAttribute('aria-pressed', String(o === b));
+    });
+    box.appendChild(b);
+  }
+
+  const go = $('ex-go');
+  go.removeAttribute('aria-disabled');
+  if (!('VideoEncoder' in window)) {
+    fail($('ex-warn'), 'Бұл браузер видеоны сақтай алмайды. Chrome не Safari-дің соңғы нұсқасымен ашып көр.');
+    go.setAttribute('aria-disabled', 'true');
+  } else if (!S.canDecodeVideo) {
+    fail($('ex-warn'), 'Бұл видеоның форматын осы браузер өңдей алмайды. Басқа браузермен не басқа видеомен көр.');
+    go.setAttribute('aria-disabled', 'true');
+  } else if (!kept.length) {
+    fail($('ex-warn'), 'Бәрі кесіліп кетті. Редакторға қайтып, кемінде бір бөлікті қалдыр.');
+    go.setAttribute('aria-disabled', 'true');
+  }
+  show('export');
+}
+
+async function runExport() {
+  const kept = keptSegments(activeCuts(), S.duration);
+  $('ex-setup').hidden = true;
+  $('ex-run').hidden = false;
+  setBar('ex', 0);
+  S.abort = new AbortController();
+  let lock = null;
+  try { lock = await navigator.wakeLock?.request('screen'); } catch { /* міндетті емес */ }
+  const t0 = performance.now();
+  try {
+    const { blob, audioCodec } = await exportVideo(S.file, kept, S.outSize, S.abort.signal, (p) => setBar('ex', p));
+    if (S.resultUrl) URL.revokeObjectURL(S.resultUrl);
+    S.resultUrl = URL.createObjectURL(blob);
+    const base = S.name.replace(/\.[^.]+$/, '') || 'video';
+    const fileName = `trimo-${base}.mp4`;
+    $('ex-v').src = S.resultUrl;
+    $('ex-dl').href = S.resultUrl;
+    $('ex-dl').download = fileName;
+    const secs = Math.round((performance.now() - t0) / 1000);
+    let info = `${fmt(outDuration())} · ${fmtSize(blob.size)} · ${secs} секундта жасалды.`;
+    if (!audioCodec) info += ' Назар аудар: бұл браузер дыбысты жаза алмады, видео дыбыссыз шықты.';
+    else if (audioCodec !== 'aac') info += ' Дыбыс Opus форматында, iPhone галереясында ойнамауы мүмкін.';
+    $('ex-info').textContent = info;
+
+    const share = $('ex-share');
+    const f = new File([blob], fileName, { type: 'video/mp4' });
+    share.hidden = !(navigator.canShare && navigator.canShare({ files: [f] }));
+    share.onclick = () => navigator.share({ files: [f] }).catch(() => {});
+    S.result = { blob, fileName, audioCodec, secs };
+
+    $('ex-run').hidden = true;
+    $('ex-done').hidden = false;
+  } catch (e) {
+    $('ex-run').hidden = true;
+    $('ex-setup').hidden = false;
+    if (e?.name !== 'AbortError') {
+      console.error(e);
+      fail($('ex-warn'), e instanceof UserError ? e.message : 'Видеоны жасау кезінде қате шықты. Сапаны төмендетіп, қайта көр.');
+    }
+  } finally {
+    S.abort = null;
+    lock?.release?.().catch(() => {});
+  }
+}
+
+function abortError() {
+  return new DOMException('Тоқтатылды', 'AbortError');
+}
+
+// Қалған бөліктерді бір өткенде оқып, жаңа MP4-ке жазады.
+async function exportVideo(file, kept, size, signal, onProgress) {
+  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+  const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
+  let started = false;
+  try {
+    const vt = await input.getPrimaryVideoTrack();
+    const at = await input.getPrimaryAudioTrack();
+    const total = kept.reduce((a, s) => a + s.end - s.start, 0);
+
+    // Әр бөліктің жаңа видеодағы басталу уақыты.
+    let acc = 0;
+    const segs = kept.map((s) => { const o = { ...s, out: acc }; acc += s.end - s.start; return o; });
+
+    const cv = 'OffscreenCanvas' in window ? new OffscreenCanvas(size.w, size.h) : Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
+    const g = cv.getContext('2d', { alpha: false });
+
+    let vCodec = 'avc';
+    if (!(await canEncodeVideo('avc', { width: size.w, height: size.h, quality: QUALITY_HIGH }))) {
+      vCodec = await getFirstEncodableVideoCodec(output.format.getSupportedVideoCodecs(), { width: size.w, height: size.h });
+      if (!vCodec) throw new UserError('Бұл құрылғы осы өлшемдегі видеоны жаза алмады. Сапаны төмендетіп көр.');
+    }
+    const videoSource = new CanvasSource(cv, { codec: vCodec, quality: QUALITY_HIGH, keyFrameInterval: 2 });
+    output.addVideoTrack(videoSource);
+
+    let audioSource = null;
+    let aCodec = null;
+    if (at) {
+      aCodec = await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: at.numberOfChannels, sampleRate: at.sampleRate, quality: QUALITY_HIGH });
+      if (aCodec) {
+        audioSource = new AudioSampleSource({ codec: aCodec, quality: QUALITY_HIGH });
+        output.addAudioTrack(audioSource);
+      }
+    }
+
+    await output.start();
+    started = true;
+
+    const videoJob = (async () => {
+      const sink = new VideoSampleSink(vt);
+      let si = 0;
+      let lastUi = 0;
+      for await (const sample of sink.samples()) {
+        if (signal.aborted) { sample.close(); throw abortError(); }
+        const ts = sample.timestamp;
+        while (si < segs.length && ts >= segs[si].end) si++;
+        if (si >= segs.length) { sample.close(); break; }
+        const seg = segs[si];
+        if (ts >= seg.start) {
+          g.fillStyle = '#000';
+          g.fillRect(0, 0, size.w, size.h);
+          sample.drawWithFit(g, { fit: 'contain' });
+          const dur = Math.max(0.001, Math.min(sample.duration || 1 / 30, seg.end - ts));
+          const outTs = seg.out + (ts - seg.start);
+          sample.close();
+          await videoSource.add(outTs, dur);
+          const now = performance.now();
+          if (now - lastUi > 150) { lastUi = now; onProgress(Math.min(0.99, outTs / total)); }
+        } else {
+          sample.close();
+        }
+      }
+      videoSource.close();
+    })();
+
+    const audioJob = (async () => {
+      if (!audioSource) return;
+      const sink = new AudioSampleSink(at);
+      let outFrames = 0;
+      let si = 0;
+      for await (const sample of sink.samples()) {
+        if (signal.aborted) { sample.close(); throw abortError(); }
+        const sr = sample.sampleRate;
+        const ch = sample.numberOfChannels;
+        const n = sample.numberOfFrames;
+        const t0 = sample.timestamp;
+        const t1 = t0 + n / sr;
+        while (si < segs.length && t0 >= segs[si].end) si++;
+        if (si >= segs.length) { sample.close(); break; }
+        // Бір дыбыс бөлшегі екі бөлікке түсуі мүмкін, сондықтан бәрін қарап шығамыз.
+        for (let k = si; k < segs.length && segs[k].start < t1; k++) {
+          const seg = segs[k];
+          const f0 = Math.max(0, Math.round((seg.start - t0) * sr));
+          const f1 = Math.min(n, Math.round((seg.end - t0) * sr));
+          const len = f1 - f0;
+          if (len <= 0) continue;
+          const data = new Float32Array(len * ch);
+          for (let c = 0; c < ch; c++) {
+            sample.copyTo(data.subarray(c * len, (c + 1) * len), { planeIndex: c, format: 'f32-planar', frameOffset: f0, frameCount: len });
+          }
+          // Кескен жердің екі шетінде дыбысты жұмсартамыз.
+          const fadeIn = seg.start > 0.001;
+          const fadeOut = seg.end < S.duration - 0.001;
+          for (let i = 0; i < len; i++) {
+            const t = t0 + (f0 + i) / sr;
+            let gain = 1;
+            if (fadeIn && t - seg.start < FADE) gain = Math.max(0, (t - seg.start) / FADE);
+            if (fadeOut && seg.end - t < FADE) gain = Math.min(gain, Math.max(0, (seg.end - t) / FADE));
+            if (gain < 1) for (let c = 0; c < ch; c++) data[c * len + i] *= gain;
+          }
+          const out = new AudioSample({ data, format: 'f32-planar', numberOfChannels: ch, sampleRate: sr, timestamp: outFrames / sr });
+          outFrames += len;
+          await audioSource.add(out);
+          out.close();
+        }
+        sample.close();
+      }
+      audioSource.close();
+    })();
+
+    const results = await Promise.allSettled([videoJob, audioJob]);
+    const bad = results.find((r) => r.status === 'rejected');
+    if (bad) throw bad.reason;
+
+    await output.finalize();
+    onProgress(1);
+    return { blob: new Blob([output.target.buffer], { type: 'video/mp4' }), audioCodec: aCodec };
+  } catch (e) {
+    if (started) await output.cancel().catch(() => {});
+    throw e;
+  } finally {
+    input.dispose?.();
+  }
+}
+
+// ---------- Оқиғалар ----------
+
+$('file').addEventListener('change', (e) => openFile(e.target.files[0]));
+
+const home = $('home');
+home.addEventListener('dragover', (e) => { e.preventDefault(); home.classList.add('drag'); });
+home.addEventListener('dragleave', () => home.classList.remove('drag'));
+home.addEventListener('drop', (e) => {
+  e.preventDefault();
+  home.classList.remove('drag');
+  const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('video/'));
+  if (f) openFile(f);
+});
+
+$('back').addEventListener('click', () => { v.pause(); show('home'); });
+$('play').addEventListener('click', togglePlay);
+v.addEventListener('play', () => setPlaying(true));
+v.addEventListener('pause', () => setPlaying(false));
+v.addEventListener('ended', () => setPlaying(false));
+v.addEventListener('error', () => {
+  if ($('editor').classList.contains('is-on')) $('hint').textContent = 'Бұл браузер видеоны көрсете алмады, бірақ дауыс бойынша паузалар табылды.';
+});
+tl.addEventListener('click', onTimelineClick);
+tl.addEventListener('scroll', draw, { passive: true });
+window.addEventListener('resize', draw);
+$('strength').addEventListener('input', (e) => {
+  S.strength = Number(e.target.value) / 100;
+  recut();
+  draw();
+});
+$('save').addEventListener('click', openExport);
+$('ex-back').addEventListener('click', () => {
+  S.abort?.abort();
+  $('ex-v').pause();
+  show('editor');
+  draw();
+});
+$('ex-go').addEventListener('click', runExport);
+$('ex-stop').addEventListener('click', () => S.abort?.abort());
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && $('editor').classList.contains('is-on') && !['INPUT', 'BUTTON'].includes(e.target.tagName)) {
+    e.preventDefault();
+    togglePlay();
+  }
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); draw(); });
+
+requestAnimationFrame(tick);
+
+// Сынақ үшін: жергілікті мекенжайда ғана ашық.
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__trimo = { S, openFile, activeCuts, outDuration };
