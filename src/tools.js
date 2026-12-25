@@ -13,6 +13,8 @@ import { placeSel, selItem } from './selbar.js';
 import { stopDemo } from './soundplay.js';
 import { fillMix, fillSounds, fillVol } from './soundui.js';
 import { fillBg } from './bgui.js';
+import { fillOut } from './outui.js';
+import { fillCover } from './cover.js';
 import { fillFx } from './fxui.js';
 import { fillLook } from './lookui.js';
 import { fillShade } from './shade.js';
@@ -42,20 +44,13 @@ export function refreshUi() {
   $('p-track').hidden = S.tab !== 'track';
   $('p-pic').hidden = S.tab !== 'pic';
   if (S.tab === 'pic') $('pc-cut').setAttribute('aria-pressed', String(!!selPic()?.cut));
-  $('sh-snd').hidden = S.sheet !== 'snd';
-  if (S.sheet === 'snd') fillSounds(); else stopDemo();
-  $('sh-fx').hidden = S.sheet !== 'fx';
-  if (S.sheet === 'fx') fillFx();
-  $('sh-mix').hidden = S.sheet !== 'mix';
-  if (S.sheet === 'mix') fillMix();
-  $('sh-vol').hidden = S.sheet !== 'vol';
-  if (S.sheet === 'vol') fillVol();
-  $('sh-shade').hidden = S.sheet !== 'shade';
-  $('sh-bg').hidden = S.sheet !== 'bg';
-  if (S.sheet === 'bg') fillBg();
-  if (S.sheet === 'shade') fillShade();
-  $('sh-look').hidden = S.sheet !== 'look';
-  if (S.sheet === 'look') fillLook();
+  // Парақтар: ашық тұрғаны ғана толтырылады.
+  const sheets = { snd: fillSounds, fx: fillFx, mix: fillMix, vol: fillVol, shade: fillShade, bg: fillBg, look: fillLook, out: fillOut, cover: fillCover };
+  for (const k in sheets) {
+    $('sh-' + k).hidden = S.sheet !== k;
+    if (S.sheet === k) sheets[k]();
+  }
+  if (S.sheet !== 'snd') stopDemo();
   $('sh-style').hidden = S.sheet !== 'style';
   $('sh-write').hidden = S.sheet !== 'write';
   fillSubPanel();

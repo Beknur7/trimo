@@ -1,7 +1,7 @@
 // Сақтауға: видеоның дыбысына дауыс өңдеуін қолданып, үстіне музыка мен эффектілерді қосады.
 import { S } from './core.js';
 import { loadSound, scheduleTracks } from './sound.js';
-import { buildVoice, setVoice, voiceOn } from './voice.js';
+import { buildVoice, prepVoice, setVoice, voiceOn } from './voice.js';
 
 // ---------- Араластыру ----------
 // Дыбыс бөлік-бөлігімен (BLOCK секундтан) өңделеді: ұзын видеода да жад аз кетеді.
@@ -39,7 +39,9 @@ export async function makeMixer(sr, ch) {
     const src = octx.createBufferSource();
     src.buffer = buf;
     if (voiceOn()) {
-      const voice = buildVoice(octx);
+      const dn = S.sound.clean > 0;
+      if (dn) await prepVoice(octx);
+      const voice = buildVoice(octx, { dn });
       setVoice(voice);
       src.connect(voice.input);
       voice.output.connect(octx.destination);

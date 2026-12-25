@@ -84,7 +84,7 @@
       </div>
       <span></span>
       <div class="top-r">
-        <span class="chip" id="res"></span>
+        <button class="chip" id="res" type="button" aria-label="Формат пен сапа" data-i18n-aria="out"></button>
         <button class="btn-save" id="save" data-i18n="save">Сақтау</button>
       </div>
     </header>
@@ -126,6 +126,7 @@
           <canvas id="tlc"></canvas>
           <div class="tl-sel" id="tl-sel" hidden><i class="h h-l" data-h="l"></i><i class="h h-r" data-h="r"></i></div>
           <i class="tl-drop" id="tl-drop" hidden></i>
+          <button class="tl-cover" id="tl-cover" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 15 L9 10.5 L13 14 L16 11.5 L20 15"/></svg><span data-i18n="cover">Обложка</span></button>
           <div class="tl-clip" id="tl-clip" hidden><b class="tl-len" id="cl-len"></b><i class="g g-l" data-h="l"></i><i class="g g-r" data-h="r"></i></div>
         </div>
       </div>
@@ -385,6 +386,41 @@
         <span aria-hidden="true" data-i18n="sd.strong">Күшті</span>
       </div>
       <p class="hint" id="bg-note"></p>
+    </div>
+
+    <div class="sheet" id="sh-out" hidden>
+      <div class="sh-h">
+        <b class="sh-t" data-i18n="out">Формат пен сапа</b>
+        <button class="ic ic-ok" id="out-ok" type="button" aria-label="Дайын" data-i18n-aria="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg></button>
+      </div>
+      <div class="seg seg-s" id="out-fmt" role="group" aria-label="Формат" data-i18n-aria="out.fmt">
+        <button type="button" data-fmt="" data-i18n="out.src">Түпнұсқа</button>
+        <button type="button" data-fmt="tall" data-i18n="out.tall">Тік 9:16</button>
+      </div>
+      <p class="hint out-note" id="out-note"></p>
+      <div class="seg seg-s out-q" id="out-q" role="group" aria-label="Сапа" data-i18n-aria="ex.quality"></div>
+    </div>
+
+    <div class="sheet" id="sh-cover" hidden>
+      <div class="sh-h">
+        <b class="sh-t" data-i18n="cover">Обложка</b>
+        <button class="ic ic-ok" id="cv-ok" type="button" aria-label="Дайын" data-i18n-aria="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg></button>
+      </div>
+      <div class="range cv-row">
+        <label for="cv-time" data-i18n="cover.frame">Кадр</label>
+        <input id="cv-time" type="range" min="0" max="1" step="0.01" value="0">
+      </div>
+      <input class="cv-title" id="cv-title" type="text" maxlength="60" placeholder="Тақырып (қаласаң)" data-i18n-ph="cover.ph" aria-label="Тақырып" data-i18n-aria="cover.title" autocomplete="off">
+      <div class="chips cv-styles" id="cv-styles" role="group" aria-label="Тақырыптың түрі" data-i18n-aria="cover.look"></div>
+      <button class="btn btn-main cv-save" id="cv-save" type="button" data-i18n="cover.save">Суретті жасау</button>
+      <div class="cv-done" id="cv-done" hidden>
+        <img id="cv-img" alt="">
+        <div>
+          <p class="hint" data-i18n="cover.how">Сурет дайын. Instagram-да: Обложка → Галереядан қосу.</p>
+          <a class="btn btn-main" id="cv-dl" data-i18n="cover.dl">Жүктеу</a>
+          <button class="btn btn-line" id="cv-share" type="button" data-i18n="cover.share">Бөлісу</button>
+        </div>
+      </div>
     </div>
 
     <div class="sheet" id="sh-look" hidden>

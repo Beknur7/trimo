@@ -2,6 +2,7 @@
 // сондықтан алдын ала көру мен сақталған видео бірдей шығады.
 import { locate } from './clips.js';
 import { outTime, S } from './core.js';
+import { placeOf } from './frame.js';
 import { stabAt, stabWarm } from './stab.js';
 
 // ---------- Эффект, өту, маска ----------
@@ -108,9 +109,9 @@ export function fxParams(tl, shown) {
     const at = locate(tl);
     const fix = stabAt(at.src, shown && shown.sid === at.src.id ? shown.time : at.local, f.spow ?? 0.6);
     if (fix) {
-      const k = Math.min(S.width / at.src.width, S.height / at.src.height);
-      add(p, 'shx', -fix.x * (at.src.width * k) / S.width);
-      add(p, 'shy', fix.y * (at.src.height * k) / S.height);
+      const [, , pw, ph] = placeOf(at.src, at.local);
+      add(p, 'shx', -fix.x * pw);
+      add(p, 'shy', fix.y * ph);
       mul(p, fix.zoom);
       on = true;
     } else {

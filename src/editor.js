@@ -2,6 +2,8 @@
 import { t } from '../i18n.js';
 import { $, activeCuts, fmt, fmtSec, outDuration, S, show, T, tl } from './core.js';
 import { fxOff } from './fx.js';
+import { fillRes } from './frame.js';
+import { resetCover } from './cover.js';
 import { lookOff } from './look.js';
 import { soundOff } from './voice.js';
 import { maybeTour } from './tour.js';
@@ -17,7 +19,9 @@ import { histReset } from './history.js';
 // ---------- 2. Редактор ----------
 
 export function startEditor() {
-  $('res').textContent = Math.min(S.width, S.height) ? Math.min(S.width, S.height) + 'p' : '';
+  S.fmt = null;
+  fillRes();
+  resetCover();
   S.layer = [];
   S.marks = [];
   S.piece = null;

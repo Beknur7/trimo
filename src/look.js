@@ -2,6 +2,7 @@
 import { $, S, T } from './core.js';
 import { cutReady, loadCutout, personMask } from './cutout.js';
 import { fxOn, fxParams } from './fx.js';
+import { placeOf } from './frame.js';
 import { makeGrader } from './grade.js';
 import { v } from './play.js';
 
@@ -104,14 +105,14 @@ export function drawLook(ox, oy, w, h) {
   // Тоқтап тұрған кадрды қайта-қайта боямаймыз.
   // Фон ауысатын болса, модель керек: жүктелмеген болса (мысалы, артқа қайтарғаннан кейін) осы жерден жүктеледі.
   if (p.bgmode && !cutReady()) loadCutout().catch(() => {});
-  const key = [v._sid, v.currentTime, shown.time, v.seeking, cw, ch, cutReady(), JSON.stringify(p)].join('|');
+  // Видеоның кадр ішіндегі орны (frame.js): сыймаса ортасында, шеті қара; тік пішінде кадрды толтырып, адамның соңынан жүреді.
+  const src = S.srcs.find((s) => s.id === v._sid);
+  const rect = src ? placeOf(src, shown.time) : [0, 0, 1, 1];
+  const key = [v._sid, v.currentTime, shown.time, v.seeking, cw, ch, cutReady(), JSON.stringify(p), rect].join('|');
   if (key === prevKey && v.paused) return;
   prevKey = key;
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
-  // Видео кадрға толық сыймаса (пішіні басқа), ортасына қойылып, шеті қара қалады.
-  const k = Math.min(w / v.videoWidth, h / v.videoHeight);
-  const rw = v.videoWidth * k / w, rh = v.videoHeight * k / h;
-  prev.draw(v, p, [(1 - rw) / 2, (1 - rh) / 2, rw, rh], p.bgmode ? personMask(v, v._sid + '|' + v.currentTime) : null);
+  prev.draw(v, p, rect, p.bgmode ? personMask(v, v._sid + '|' + v.currentTime) : null);
   if (cv.hidden) cv.hidden = false;
 }
 

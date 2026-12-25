@@ -2,6 +2,7 @@
 import { loadFont } from '../text.js';
 import { $, S } from './core.js';
 import { compose } from './clips.js';
+import { applyFmt } from './frame.js';
 import { resegment } from './editor.js';
 import { v } from './play.js';
 import { clipDrag } from './pieces.js';
@@ -19,7 +20,7 @@ function takeSnap() {
     key: JSON.stringify({
       segs: S.segs.map((g) => [g.src, g.in, g.out]),
       layer: S.layer, marks: S.marks, pauses: S.pauses, retakes: S.retakes, useRetakes: S.useRetakes, strength: S.strength,
-      texts: S.texts, subs: { lines, words, edited, timed, style }, shade: S.shade, look: S.look, sound: S.sound, pics: S.pics, fx: S.fx, speed: S.speed,
+      texts: S.texts, subs: { lines, words, edited, timed, style }, shade: S.shade, look: S.look, sound: S.sound, pics: S.pics, fx: S.fx, speed: S.speed, fmt: S.fmt,
     }),
     sel: S.sel, subSel: S.subSel,
   };
@@ -67,6 +68,8 @@ function applySnap(snap) {
   S.pics = d.pics;
   S.fx = d.fx;
   S.speed = d.speed;
+  S.fmt = d.fmt || null;
+  applyFmt();
   if (!S.pics.some((x) => x.id === S.picSel)) S.picSel = null;
   if (!S.sound.tracks.some((x) => x.id === S.trackSel)) S.trackSel = null;
   Object.assign(S.subs, d.subs);

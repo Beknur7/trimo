@@ -2,13 +2,14 @@
 import { outTime, S, T } from './core.js';
 import { v, vb } from './play.js';
 import { loadSound, scheduleTracks, soundBuf, soundRev } from './sound.js';
-import { buildVoice, setVoice, voiceOn } from './voice.js';
+import { buildVoice, prepVoice, setVoice, voiceOn } from './voice.js';
 
 // ---------- Тыңдау ----------
 
 let ac = null;
 let voice = null;   // ойнатқыштың дыбысы өтетін тізбек (бір рет қосылады, сосын тек мәндері өзгереді)
 let voiceSig = '';
+let building = false; // тізбек құрылып жатыр (шу азайтқыш модулі жүктелгенше)
 let live = [];      // қазір ойнап тұрған жолдар
 let anchor = null;  // олар қай сәттен бастап қойылды
 let demo = null;    // қордан тыңдалып тұрған дыбыс
@@ -31,15 +32,14 @@ function ctxNow() {
 export function wakeSound() {
   if (!S.sound.tracks.length && !voiceOn() && !voice) return;
   const ctx = ctxNow();
-  if (!ctx || !voiceOn() || voice) return;
-  try {
+  if (!ctx || !voiceOn() || voice || building) return;
+  building = true;
+  prepVoice(ctx).then(() => {
     const n = buildVoice(ctx);
     n.output.connect(ctx.destination);
     for (const el of [v, vb]) ctx.createMediaElementSource(el).connect(n.input);
     voice = n;
-  } catch (e) {
-    console.error(e);
-  }
+  }).catch((e) => console.error(e));
 }
 
 function stopLive() {
@@ -51,7 +51,7 @@ function stopLive() {
 // Әр кадрда шақырылады: видео ойнап тұрса, жолдар онымен қатар жүреді.
 export function soundTick() {
   if (voice) {
-    const sig = [S.sound.vol, S.sound.bass, S.sound.clear, S.sound.tight, S.sound.clean, S.sound.echo].join();
+    const sig = [S.sound.vol, S.sound.bass, S.sound.clear, S.sound.tight, S.sound.clean, S.sound.echo, S.sound.level, S.srcs.length].join();
     if (sig !== voiceSig) { voiceSig = sig; setVoice(voice); }
   }
   if (!ac || v.paused || !S.sound.tracks.length) {

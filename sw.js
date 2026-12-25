@@ -1,10 +1,10 @@
 // Trimo қабығын сақтайды: интернет жоқта да ашылады.
 // Әрқашан алдымен желіден алады, сондықтан жаңарту бірден келеді.
-const CACHE = 'trimo-v26';
+const CACHE = 'trimo-v27';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'detect.js', 'retake.js', 'text.js', 'subs.js', 'sub-worker.js', 'i18n.js',
   'src/core.js', 'src/open.js', 'src/editor.js', 'src/play.js', 'src/timeline.js', 'src/pieces.js', 'src/tools.js',
-  'src/subtitles.js', 'src/overlay.js', 'src/export.js', 'src/history.js', 'src/shell.js', 'src/clips.js', 'src/audiofit.js', 'src/fontpick.js', 'src/copy.js', 'src/dragpiece.js', 'src/tour.js', 'src/shade.js', 'src/grade.js', 'src/look.js', 'src/lookui.js', 'src/voice.js', 'src/sound.js', 'src/soundplay.js', 'src/soundmix.js', 'src/soundui.js', 'src/selbar.js', 'src/pics.js', 'src/fx.js', 'src/fxui.js', 'src/stretch.js', 'src/cutout.js', 'src/stab.js', 'src/safe.js', 'src/bgui.js', 'src/thumbs.js', 'src/exportaudio.js',
+  'src/subtitles.js', 'src/overlay.js', 'src/export.js', 'src/history.js', 'src/shell.js', 'src/clips.js', 'src/audiofit.js', 'src/fontpick.js', 'src/copy.js', 'src/dragpiece.js', 'src/tour.js', 'src/shade.js', 'src/grade.js', 'src/look.js', 'src/lookui.js', 'src/voice.js', 'src/sound.js', 'src/soundplay.js', 'src/soundmix.js', 'src/soundui.js', 'src/selbar.js', 'src/pics.js', 'src/fx.js', 'src/fxui.js', 'src/stretch.js', 'src/cutout.js', 'src/stab.js', 'src/safe.js', 'src/sink.js', 'src/frame.js', 'src/follow.js', 'src/outui.js', 'src/cover.js', 'src/loud.js', 'denoise-worklet.js', 'src/bgui.js', 'src/thumbs.js', 'src/exportaudio.js',
   'vendor/mediabunny.min.js', 'fonts/Onest-VF.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest',
 ];

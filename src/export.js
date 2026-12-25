@@ -7,10 +7,13 @@ import {
   CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output,
   QUALITY_HIGH, VideoSampleSink,
 } from '../vendor/mediabunny.min.js';
-import { $, activeCuts, even, fail, fmt, fmtSize, outDuration, S, show } from './core.js';
+import { $, activeCuts, fail, fmt, fmtSize, outDuration, S, show } from './core.js';
+import { fillRes, outSize, placeOf, sizes } from './frame.js';
+import { trackAll } from './follow.js';
 import { writeAudio } from './exportaudio.js';
 import { runsFor } from './clips.js';
 import { makeLookPass } from './look.js';
+import { makeSink } from './sink.js';
 import { loadCutout } from './cutout.js';
 import { stabAll } from './stab.js';
 import { drawPics, prepCuts } from './pics.js';
@@ -20,6 +23,8 @@ import { v } from './play.js';
 import { subItems } from './subtitles.js';
 
 // ---------- 3. Сақтау ----------
+
+const LONG = 90; // секунд
 
 export function openExport() {
   v.pause();
@@ -32,26 +37,18 @@ export function openExport() {
     ? t('ex.sum.cut', { a: fmt(S.duration), b: fmt(outDuration()) })
     : t('ex.sum.same', { a: fmt(S.duration) });
 
-  const short = Math.min(S.width, S.height);
-  const sizes = [];
-  const add = (label, target) => {
-    const k = Math.min(1, target / short);
-    sizes.push({ label, w: even(S.width * k), h: even(S.height * k) });
-  };
-  if (short > 720) add('720p', 720);
-  if (short > 1080) add('1080p', 1080);
-  else sizes.push({ label: short === 1080 ? '1080p' : t('ex.orig'), w: even(S.width), h: even(S.height) });
-  S.outSize = sizes[sizes.length - 1];
-
+  // Сапа жоғарғы батырмадағымен бір (frame.js): қай жерден таңдаса да сол сақталады.
   const box = $('ex-q');
   box.textContent = '';
-  for (const s of sizes) {
+  for (const s of sizes()) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = `${s.label} · ${s.w}×${s.h}`;
-    b.setAttribute('aria-pressed', String(s === S.outSize));
+    b.textContent = s.label;
+    b.title = `${s.w}×${s.h}`;
+    b.setAttribute('aria-pressed', String(s.q === outSize().q));
     b.addEventListener('click', () => {
-      S.outSize = s;
+      S.q = s.q;
+      fillRes();
       for (const o of box.children) o.setAttribute('aria-pressed', String(o === b));
     });
     box.appendChild(b);
@@ -84,7 +81,7 @@ export async function runExport() {
   try {
     const texts = [...subItems(), ...S.texts.filter((x) => x.text.trim())];
     await Promise.allSettled(texts.map((x) => loadFont(x.font)));
-    const { blob, audioCodec } = await exportVideo(runsFor(kept), S.outSize, S.abort.signal, (p) => setBar('ex', p), texts);
+    const { blob, audioCodec } = await exportVideo(runsFor(kept), outSize(), S.abort.signal, (p) => setBar('ex', p), texts);
     if (S.resultUrl) URL.revokeObjectURL(S.resultUrl);
     S.resultUrl = URL.createObjectURL(blob);
     const base = S.name.replace(/\.[^.]+$/, '') || 'video';
@@ -125,7 +122,12 @@ export function abortError() {
 
 // Қалатын бөліктерді ретімен оқып, жаңа MP4-ке жазады. Әр бөлік өз видеосынан алынады (runsFor).
 async function exportVideo(runs, size, signal, onProgress, texts = []) {
-  const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
+  // Ұзын видео (1,5 минуттан артық) бөлік-бөлігімен жиналады: жадты аз алады (sink.js).
+  const lastRun = runs[runs.length - 1];
+  const sink = (lastRun.o + lastRun.end - lastRun.in) / S.speed > LONG ? makeSink() : null;
+  const output = sink
+    ? new Output({ format: new Mp4OutputFormat({ fastStart: false }), target: sink.target })
+    : new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
   const inputs = new Map();
   const tracks = async (src) => {
     if (!inputs.has(src.id)) {
@@ -146,6 +148,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
     const cv = 'OffscreenCanvas' in window ? new OffscreenCanvas(size.w, size.h) : Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
     const g = cv.getContext('2d', { alpha: false });
     if (S.fx.stab) await stabAll();
+    if (S.fmt === 'tall') await trackAll().catch(() => {}); // адам табылмаса, кадр ортасынан алынады
     if (S.fx.bg) await loadCutout();
     await prepCuts();
     const lookPass = makeLookPass(size.w, size.h); // фильтр, эффект, өту не маска қойылса, әр кадр шейдерден өтеді
@@ -201,7 +204,9 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           due = outTs / speed + 1 / 30;
           g.fillStyle = '#000';
           g.fillRect(0, 0, size.w, size.h);
-          sample.drawWithFit(g, { fit: 'contain' });
+          const [px, py, pw, ph] = placeOf(run.src, from);
+          if (pw > 1.001 || ph > 1.001) sample.draw(g, px * size.w, py * size.h, pw * size.w, ph * size.h);
+          else sample.drawWithFit(g, { fit: 'contain' });
           if (lookPass) lookPass(g, cv, run.tl + (from - run.in));
           if (S.pics.length) drawPics(g, size.w, size.h, run.tl + (from - run.in));
           drawShade(g, size.w, size.h);
@@ -224,7 +229,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
 
     await output.finalize();
     onProgress(1);
-    return { blob: new Blob([output.target.buffer], { type: 'video/mp4' }), audioCodec: aCodec };
+    return { blob: sink ? sink.blob('video/mp4') : new Blob([output.target.buffer], { type: 'video/mp4' }), audioCodec: aCodec };
   } catch (e) {
     if (started) await output.cancel().catch(() => {});
     throw e;

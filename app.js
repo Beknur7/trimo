@@ -22,6 +22,8 @@ import { clearSubs, removeLine, runSubs, stepSub, stopSubs } from './src/subtitl
 import { buildShadeUi } from './src/shade.js';
 import { addPicFile, copyPic, nextShape, removePic, togglePicCut } from './src/pics.js';
 import { buildBgUi } from './src/bgui.js';
+import { buildOutUi, ensureFollow } from './src/outui.js';
+import { buildCoverUi } from './src/cover.js';
 import { buildLookUi, openLook } from './src/lookui.js';
 import { buildFxUi } from './src/fxui.js';
 import { startTour } from './src/tour.js';
@@ -34,7 +36,7 @@ import './src/shell.js';
 // ---------- Оқиғалар ----------
 
 $('file').addEventListener('change', (e) => openFile(e.target.files[0]));
-$('file2').addEventListener('change', (e) => addFile(e.target.files[0]));
+$('file2').addEventListener('change', (e) => addFile(e.target.files[0]).then(ensureFollow));
 
 const home = $('home');
 home.addEventListener('dragover', (e) => { e.preventDefault(); home.classList.add('drag'); });
@@ -144,6 +146,8 @@ buildShadeUi();
 $('tab-layer').addEventListener('click', () => openTool('layer'));
 $('ly-shade').addEventListener('click', () => { S.sheet = 'shade'; refreshUi(); });
 buildBgUi();
+buildOutUi();
+buildCoverUi();
 $('ly-bg').addEventListener('click', () => { S.sheet = 'bg'; refreshUi(); });
 $('bg-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
 $('pc-cut').addEventListener('click', async () => { const job = togglePicCut(); refreshUi(); await job; refreshUi(); commit(); });
@@ -171,7 +175,7 @@ $('tab-sound').addEventListener('click', () => openTool('sound'));
 $('so-music').addEventListener('click', () => openSounds('music'));
 $('so-sfx').addEventListener('click', () => openSounds('sfx'));
 $('so-voice').addEventListener('click', () => { S.sheet = 'mix'; refreshUi(); });
-for (const id of ['sn-ok', 'mx-ok', 'vl-ok']) $(id).addEventListener('click', () => { S.sheet = null; refreshUi(); });
+for (const id of ['sn-ok', 'mx-ok', 'vl-ok', 'out-ok']) $(id).addEventListener('click', () => { S.sheet = null; refreshUi(); });
 $('tk-vol').addEventListener('click', () => { S.sheet = 'vol'; refreshUi(); });
 $('tk-copy').addEventListener('click', () => { copyTrack(); refreshUi(); commit(); });
 $('tk-del').addEventListener('click', () => { removeTrack(); refreshUi(); commit(); });
@@ -180,6 +184,12 @@ $('full').addEventListener('click', () => {
   if ($('editor').classList.toggle('is-full')) closeTool();
   layoutTimeline();
 });
+// Обложка: таймлайнның басындағы батырма. Таймлайнның өз қимылдарына жетпеуі керек.
+$('tl-cover').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('tl-cover').addEventListener('click', (e) => { e.stopPropagation(); v.pause(); S.tab = null; S.piece = null; S.sheet = 'cover'; refreshUi(); });
+$('cv-ok').addEventListener('click', () => { $('cv-title').blur(); S.sheet = null; refreshUi(); });
+// Жоғарғы батырма: формат пен сапа парағы.
+$('res').addEventListener('click', () => { v.pause(); S.sheet = S.sheet === 'out' ? null : 'out'; refreshUi(); });
 // Reels аймағы: Instagram жауып қалатын жерлер. Кезекпен: сызықты рамка, сары рамка, өшіру.
 $('safe').addEventListener('click', () => {
   if (!nextSafe()) toast(t('safe.wide'));

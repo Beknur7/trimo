@@ -5,6 +5,7 @@ import { $, activeCuts, cutAt, fmt, outTime, PPS, S, T, tl } from './core.js';
 import { locate, segEnd } from './clips.js';
 import { draw } from './timeline.js';
 import { placeSel, selDrag } from './selbar.js';
+import { placeOf } from './frame.js';
 import { soundTick, wakeSound } from './soundplay.js';
 import { clamp, fillWrite } from './tools.js';
 import { curLine } from './subtitles.js';
@@ -44,6 +45,20 @@ for (const el of [v, vb]) {
 // Екі ойнатқыш та жобаның кадрына дәл қойылады: өлшемі басқа видео сақталғандағыдай, сол кадрдың ішінде көрінеді.
 export function fitPlayers(x, y, w, h) {
   for (const el of [v, vb]) Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+}
+
+// Тік пішінде (frame.js) видео кадрды толтырып, адамның тұсына жылжиды. Әр кадр сайын шақырылады.
+export function aimPlayers() {
+  for (const el of [v, vb]) {
+    const src = S.srcs.find((s) => s.id === el._sid);
+    if (!src) continue;
+    const [x, , w, h] = placeOf(src, el.currentTime);
+    const fit = w > 1.001 || h > 1.001 ? 'cover ' + (w > 1.001 ? ((x / (1 - w)) * 100).toFixed(2) : 50) + '% 50%' : 'contain';
+    if (el._fit === fit) continue;
+    el._fit = fit;
+    el.style.objectFit = fit.split(' ')[0];
+    el.style.objectPosition = fit.slice(fit.indexOf(' ') + 1 || fit.length);
+  }
 }
 
 export function resetPlayers() {

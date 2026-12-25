@@ -18,6 +18,7 @@ export const S = {
   srcs: [], segs: [], // ашылған видеолар мен олардың таймлайндағы реті (clips.js)
   name: '', canDecodeVideo: false,
   duration: 0, width: 0, height: 0,
+  fmt: null, q: null, // кадр пішіні мен сақтау сапасы (frame.js)
   db: null, levels: null,
   cuts: [], pauses: [], retakes: [], useRetakes: true, strength: 0.5,
   outSize: null, abort: null, resultUrl: null,

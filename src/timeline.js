@@ -1,7 +1,7 @@
 // Таймлайнды салу: сызғыш, видео жолағы (кадрлары thumbs.js-тен), дыбыс толқыны, мәтін, субтитр және дыбыс жолақтары.
 import { t } from '../i18n.js';
 import { DB_MIN, HOP } from '../detect.js';
-import { canvas, ctx, fmt, lanes, PPS, S, tl, TL, tlh, tlIn, Y_CLIP, Y_LANE, Y_WAVE } from './core.js';
+import { $, canvas, ctx, fmt, lanes, PPS, S, tl, TL, tlh, tlIn, Y_CLIP, Y_LANE, Y_WAVE } from './core.js';
 import { segEnd, srcOf } from './clips.js';
 import { placeSel } from './selbar.js';
 import { trackName } from './sound.js';
@@ -40,6 +40,7 @@ export function readColors() {
 export function layoutTimeline() {
   padW = tl.clientWidth / 2;
   tlIn.style.width = Math.ceil(S.duration * PPS + tl.clientWidth) + 'px';
+  $('tl-cover').style.left = Math.round(padW - 58) + 'px'; // обложка батырмасы бірінші клиптің алдында
   placeSel();
 }
 
