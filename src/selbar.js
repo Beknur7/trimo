@@ -1,5 +1,5 @@
 // Таймлайндағы ақ жақтау: таңдалған мәтінді, субтитр жолын, фотоны не дыбыс жолын жылжыту, шетінен тартып ұзарту.
-import { $, lanes, PPS, S, TL, Y_LANE } from './core.js';
+import { $, lanes, PPS, S, textRows, TL, Y_LANE } from './core.js';
 import { selPic } from './pics.js';
 import { v } from './play.js';
 import { selTrack } from './sound.js';
@@ -25,7 +25,8 @@ export function placeSel() {
   if (!it) return;
   selEl.style.left = (padW + it.start * PPS) + 'px';
   selEl.style.width = Math.max(8, (it.end - it.start) * PPS) + 'px';
-  selEl.style.top = (Y_LANE + lanes().indexOf(S.tab) * TL.lane) + 'px'; // құралдың аты мен жолақтың аты бірдей
+  const row = S.tab === 'text' ? textRows().of[it.id] : 0; // мәтіннің өз қатары
+  selEl.style.top = (Y_LANE + (lanes().indexOf(S.tab) + row) * TL.lane) + 'px'; // құралдың аты мен жолақтың аты бірдей
 }
 
 selEl.addEventListener('pointerdown', (e) => {

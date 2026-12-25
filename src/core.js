@@ -4,13 +4,27 @@ import { getLang, t } from '../i18n.js';
 export const $ = (id) => document.getElementById(id);
 export const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
 // Таймлайнның қабаттары (жоғарыдан төмен): уақыт белгілері, видео жолағы (кадрлар, дауыс толқыны),
-// мәтін жолағы, субтитр жолағы, дыбыс жолағы (музыка не эффект қосылғанда ғана шығады). Реті CapCut-тағыдай: видео үстінде, қосылатын нәрселер астында.
+// мәтін жолағы (бірнеше қатар болуы мүмкін), субтитр жолағы, дыбыс жолағы (музыка не эффект қосылғанда ғана шығады). Реті CapCut-тағыдай: видео үстінде, қосылатын нәрселер астында.
 export const TL = { ruler: 20, lane: 30, thumb: 44, wave: 20 };
 export const Y_CLIP = TL.ruler;
 export const Y_WAVE = Y_CLIP + TL.thumb;
 export const Y_LANE = Y_WAVE + TL.wave + 4;
 // Таймлайндағы жолақтар, жоғарыдан төмен. Фото мен дыбыс жолағы бірдеңе қосылғанда ғана шығады (әрқайсысы +30 px).
-export const lanes = () => ['text', 'sub', ...(S.pics.length ? ['pic'] : []), ...(S.sound.tracks.length ? ['track'] : [])];
+export const lanes = () => [...Array(textRows().n).fill('text'), 'sub', ...(S.pics.length ? ['pic'] : []), ...(S.sound.tracks.length ? ['track'] : [])];
+// Бір уақытта тұрған мәтіндер таймлайнда бірінің астына бірі түседі (CapCut-тағыдай). Қатар сақталмайды, әр жолы есептеледі:
+// ерте қосылған мәтін жоғарыда қалады, кейінгісі бос қатарға түседі. TEXT_ROWS-тан асқаны соңғы қатарда қалады.
+export const TEXT_ROWS = 4;
+export function textRows() {
+  const of = {}, rows = [];
+  for (const it of [...S.texts].sort((a, b) => a.id - b.id)) {
+    let r = 0;
+    while (r < TEXT_ROWS - 1 && rows[r] && rows[r].some((k) => k.start < it.end && k.end > it.start)) r++;
+    if (!rows[r]) rows[r] = [];
+    rows[r].push(it);
+    of[it.id] = r;
+  }
+  return { of, n: Math.max(1, rows.length) };
+}
 export const tlh = () => Y_LANE + TL.lane * lanes().length + 4;
 export const FADE = 0.004; // кескен жерде шертпе болмас үшін дыбысты 4 мс-те өшіріп-қосамыз
 

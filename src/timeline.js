@@ -1,7 +1,7 @@
 // Таймлайнды салу: сызғыш, видео жолағы (кадрлары thumbs.js-тен), дыбыс толқыны, мәтін, субтитр және дыбыс жолақтары.
 import { t } from '../i18n.js';
 import { DB_MIN, HOP } from '../detect.js';
-import { $, canvas, ctx, fmt, lanes, PPS, S, tl, TL, tlh, tlIn, Y_CLIP, Y_LANE, Y_WAVE } from './core.js';
+import { $, canvas, ctx, fmt, lanes, PPS, S, textRows, tl, TL, tlh, tlIn, Y_CLIP, Y_LANE, Y_WAVE } from './core.js';
 import { segEnd, srcOf } from './clips.js';
 import { placeSel } from './selbar.js';
 import { trackName } from './sound.js';
@@ -86,7 +86,7 @@ export function draw() {
   }
   ctx.textAlign = 'left';
 
-  // Жолақтар: мәтін, субтитр, сосын (бірдеңе қосылса) фото мен дыбыс.
+  // Жолақтар: мәтін (бір уақыттағылары қатар-қатар), субтитр, сосын (бірдеңе қосылса) фото мен дыбыс.
   ctx.font = '600 12px ' + UI_FONT;
   const bh = TL.lane - 3;
   const laneY = (kind) => Y_LANE + lanes().indexOf(kind) * TL.lane + 1;
@@ -113,11 +113,12 @@ export function draw() {
     ctx.fillText(label, Math.max(a, 0) + 7, y + bh / 2 + 0.5);
     ctx.restore();
   };
+  const rows = textRows();
   for (const kind of ['text', 'sub']) {
     const y = laneY(kind);
     const sub = kind === 'sub';
     const list = sub ? S.subs.lines : S.texts;
-    laneBg(y, !list.length);
+    for (let r = 0; r < (sub ? 1 : rows.n); r++) laneBg(y + r * TL.lane, !list.length);
     laneAdd[kind] = null;
     if (!list.length) {
       // Бос жолақта не қосылатыны жазылып тұрады, сол жазуды басса қосады.
@@ -129,7 +130,7 @@ export function draw() {
     }
     for (const it of list) {
       const on = sub ? it.id === S.subSel && S.tab === 'sub' : it.id === S.sel && S.tab === 'text';
-      bar(it, y, on, sub ? 'sub' : 'bar', sub ? 'sub-ink' : 'bar-ink', it.text.split('\n')[0], sub ? 1.5 : 0);
+      bar(it, sub ? y : y + rows.of[it.id] * TL.lane, on, sub ? 'sub' : 'bar', sub ? 'sub-ink' : 'bar-ink', it.text.split('\n')[0], sub ? 1.5 : 0);
     }
   }
   if (S.pics.length) {

@@ -1,5 +1,5 @@
 // Бөліктер: бөлу, өшіру, шетінен тарту, таймлайнды басу (таңдалған жолақтың жақтауы selbar.js-те).
-import { $, activeCuts, cutAt, fmtSec, lanes, PPS, S, T, tl, TL, Y_CLIP, Y_LANE } from './core.js';
+import { $, activeCuts, cutAt, fmtSec, lanes, PPS, S, T, textRows, tl, TL, Y_CLIP, Y_LANE } from './core.js';
 import { movePiece } from './clips.js';
 import { justDragged } from './dragpiece.js';
 import { paint, rebuild, resegment } from './editor.js';
@@ -189,8 +189,10 @@ export function onTimelineClick(e) {
   const slack = 7 / PPS;
   v.pause();
   if (y >= Y_LANE - 2) {
-    const kind = lanes()[Math.max(0, Math.floor((y - Y_LANE) / TL.lane))] || 'none';
-    const list = { text: S.texts, sub: S.subs.lines, pic: S.pics, track: S.sound.tracks }[kind] || [];
+    const row = Math.max(0, Math.floor((y - Y_LANE) / TL.lane));
+    const kind = lanes()[row] || 'none';
+    const rows = textRows(); // мәтін жолағы бірінші тұрады, сондықтан оның қатары row-ға тең
+    const list = { text: S.texts.filter((k) => rows.of[k.id] === row), sub: S.subs.lines, pic: S.pics, track: S.sound.tracks }[kind] || [];
     const add = laneAdd[kind];
     const lx = e.clientX - r.left;
     if (add && lx >= add.x - 4 && lx <= add.x + add.w) {
