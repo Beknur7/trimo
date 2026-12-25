@@ -1,7 +1,10 @@
-// Обложка: таңдалған кадр мен тақырыптан сурет жасайды (Instagram-да обложка етіп қоюға). Таймлайнның басындағы батырма ашады.
-// Видеоның өзіне түспейді: бөлек JPEG файл. Күйі өз файлында (монтаж емес, тарихқа кірмейді).
+// Обложка: таңдалған кадр мен тақырып. Таймлайнның басындағы батырма ашады.
+// «Видеоға қою» басылса, сақталған видеоның бірінші кадры болып жазылады (CapCut-тағыдай): Instagram бірінші кадрды өзі обложка етеді.
+// Бөлек JPEG етіп те алуға болады. Күйі өз файлында (монтаж емес, тарихқа кірмейді).
 import { t } from '../i18n.js';
 import { drawText, drawTexts, loadFont } from '../text.js';
+import { VideoSampleSink } from '../vendor/mediabunny.min.js';
+import { locate } from './clips.js';
 import { $, S, T, toast } from './core.js';
 import { outSize, placeOf } from './frame.js';
 import { makeLookPass } from './look.js';
@@ -9,6 +12,7 @@ import { drawPics, prepCuts } from './pics.js';
 import { seek, v } from './play.js';
 import { drawShade } from './shade.js';
 import { subItems } from './subtitles.js';
+import { refreshUi } from './tools.js';
 
 // Тақырыптың түрлері: обложкада алыстан оқылатындай ірі.
 const STYLES = {
@@ -21,11 +25,67 @@ const STYLES = {
 const POS = { top: 0.24, mid: 0.5, low: 0.74 };
 const CROP = 0.125;
 
-const c = { title: '', style: 'white', pos: 'low' };
+const c = { title: '', style: 'white', pos: 'low', on: false, at: 0 }; // on: видеоға қойылды, at: таймлайнның қай сәтіндегі кадр
 let file = null;
 let url = '';
+let thumbUrl = '';
+let thumbT = 0;
 
-export function resetCover() { c.title = ''; stale(); }
+export function resetCover() { c.title = ''; c.on = false; stale(); mark(); }
+export const coverOn = () => c.on;
+
+export function openCover() {
+  v.pause();
+  S.tab = null;
+  S.piece = null;
+  S.sheet = 'cover';
+  if (c.on) seek(Math.min(c.at, Math.max(0, S.duration - 0.05))); // қойылған обложканың кадры көрінсін
+  refreshUi();
+}
+
+// Таймлайндағы батырма: обложка қойылса, оның кішкентай суреті батырманың фоны болады.
+function mark() {
+  clearTimeout(thumbT);
+  const b = $('tl-cover');
+  b.classList.toggle('is-on', c.on);
+  if (!c.on) { b.style.backgroundImage = ''; if (thumbUrl) URL.revokeObjectURL(thumbUrl); thumbUrl = ''; return; }
+  thumbT = setTimeout(async () => {
+    try {
+      const u = URL.createObjectURL(await render());
+      if (thumbUrl) URL.revokeObjectURL(thumbUrl);
+      thumbUrl = u;
+      if (c.on) b.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)), url(${u})`;
+    } catch { /* кадр әлі дайын емес: батырма суретсіз қалады */ }
+  }, 350);
+}
+
+// Парақта бірдеңе өзгерді: жасалған JPEG ескірді; қойылған обложка жаңа түрімен жүреді.
+function touch() {
+  stale();
+  if (c.on) { c.at = T.scrub; mark(); }
+  fillCover();
+}
+
+// Сақтауда: обложканы видеоның бірінші кадры етіп салады. tracks, lookPass, texts export.js-тен келеді.
+export async function paintCover(g, cv, W, H, tracks, lookPass, texts) {
+  const at = Math.min(c.at, Math.max(0, S.duration - 0.05));
+  const p = locate(at);
+  await loadFont(STYLES[c.style].font).catch(() => {});
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  const sample = await new VideoSampleSink((await tracks(p.src)).vt).getSample(p.local);
+  if (sample) {
+    const [x, y, w, h] = placeOf(p.src, p.local);
+    if (w > 1.001 || h > 1.001) sample.draw(g, x * W, y * H, w * W, h * H);
+    else sample.drawWithFit(g, { fit: 'contain' });
+    sample.close();
+  }
+  if (lookPass) lookPass(g, cv, at);
+  drawPics(g, W, H, at);
+  drawShade(g, W, H);
+  drawTexts(g, W, H, texts, at);
+  if (c.title.trim()) drawText(g, W, H, item());
+}
 
 const item = () => ({ text: c.title, x: 0.5, y: POS[c.pos], track: 0, edge: false, bg: null, ...STYLES[c.style] });
 
@@ -60,6 +120,12 @@ export function fillCover() {
   for (const b of $('cv-styles').children) b.setAttribute('aria-pressed', String(b.dataset.key === c.style || b.dataset.key === c.pos));
   $('cv-done').hidden = !file;
   $('cv-save').hidden = !!file;
+  const put = $('cv-put');
+  put.dataset.i18n = c.on ? 'cover.off' : 'cover.put';
+  put.textContent = t(put.dataset.i18n);
+  put.className = c.on ? 'btn btn-line' : 'btn btn-main';
+  put.setAttribute('aria-pressed', String(c.on));
+  $('cv-note').hidden = !c.on;
 }
 
 // Суретті жасау: кадр, фильтр, фото, градиент, сол сәттегі мәтін, үстіне тақырып. Сақталатын видеоның өлшемімен.
@@ -114,13 +180,13 @@ export function buildCoverUi() {
     b.dataset.i18n = 'cover.' + key;
     b.addEventListener('click', () => {
       if (STYLES[key]) { c.style = key; loadFont(STYLES[key].font).catch(() => {}); } else c.pos = key;
-      stale();
-      fillCover();
+      touch();
     });
     $('cv-styles').appendChild(b);
   }
-  $('cv-title').addEventListener('input', (e) => { c.title = e.target.value; stale(); fillCover(); });
-  $('cv-time').addEventListener('input', (e) => { seek(Number(e.target.value)); stale(); fillCover(); });
+  $('cv-title').addEventListener('input', (e) => { c.title = e.target.value; touch(); });
+  $('cv-time').addEventListener('input', (e) => { seek(Number(e.target.value)); touch(); });
+  $('cv-put').addEventListener('click', () => { c.on = !c.on; c.at = T.scrub; mark(); fillCover(); });
   $('cv-save').addEventListener('click', save);
   $('cv-share').addEventListener('click', () => { if (file) navigator.share({ files: [file] }).catch(() => {}); });
   loadFont(STYLES[c.style].font).catch(() => {});

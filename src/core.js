@@ -11,19 +11,23 @@ export const Y_WAVE = Y_CLIP + TL.thumb;
 export const Y_LANE = Y_WAVE + TL.wave + 4;
 // Таймлайндағы жолақтар, жоғарыдан төмен. Фото мен дыбыс жолағы бірдеңе қосылғанда ғана шығады (әрқайсысы +30 px).
 export const lanes = () => [...Array(textRows().n).fill('text'), 'sub', ...(S.pics.length ? ['pic'] : []), ...(S.sound.tracks.length ? ['track'] : [])];
-// Бір уақытта тұрған мәтіндер таймлайнда бірінің астына бірі түседі (CapCut-тағыдай). Қатар сақталмайды, әр жолы есептеледі:
-// ерте қосылған мәтін жоғарыда қалады, кейінгісі бос қатарға түседі. TEXT_ROWS-тан асқаны соңғы қатарда қалады.
+// Бір уақытта тұрған мәтіндер таймлайнда бірінің астына бірі түседі (CapCut-тағыдай). Қатар мәтіннің өзінде сақталады (`row`),
+// сондықтан сүйрегенде мәтін қатардан қатарға өзі секірмейді. Қатары жоқ (жаңа) не көршісімен қабаттасқан мәтін бос қатарға түседі,
+// бос қалған қатар жойылады. TEXT_ROWS-тан асқаны соңғы қатарда қалады.
 export const TEXT_ROWS = 4;
 export function textRows() {
-  const of = {}, rows = [];
-  for (const it of [...S.texts].sort((a, b) => a.id - b.id)) {
-    let r = 0;
-    while (r < TEXT_ROWS - 1 && rows[r] && rows[r].some((k) => k.start < it.end && k.end > it.start)) r++;
-    if (!rows[r]) rows[r] = [];
-    rows[r].push(it);
-    of[it.id] = r;
+  const done = [];
+  const clash = (it, r) => done.some((k) => k.row === r && k.start < it.end && k.end > it.start);
+  for (const it of [...S.texts].sort((x, y) => x.id - y.id)) {
+    let r = it.row;
+    if (!(r >= 0 && r < TEXT_ROWS) || (r < TEXT_ROWS - 1 && clash(it, r))) { r = 0; while (r < TEXT_ROWS - 1 && clash(it, r)) r++; }
+    it.row = r;
+    done.push(it);
   }
-  return { of, n: Math.max(1, rows.length) };
+  const live = done.map((k) => k.row).filter((r, i, all) => all.indexOf(r) === i).sort((x, y) => x - y);
+  const of = {};
+  for (const it of done) { it.row = live.indexOf(it.row); of[it.id] = it.row; }
+  return { of, n: Math.max(1, live.length) };
 }
 export const tlh = () => Y_LANE + TL.lane * lanes().length + 4;
 export const FADE = 0.004; // кескен жерде шертпе болмас үшін дыбысты 4 мс-те өшіріп-қосамыз

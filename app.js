@@ -23,7 +23,7 @@ import { buildShadeUi } from './src/shade.js';
 import { addPicFile, copyPic, nextShape, removePic, togglePicCut } from './src/pics.js';
 import { buildBgUi } from './src/bgui.js';
 import { buildOutUi, ensureFollow } from './src/outui.js';
-import { buildCoverUi } from './src/cover.js';
+import { buildCoverUi, openCover } from './src/cover.js';
 import { buildLookUi, openLook } from './src/lookui.js';
 import { buildFxUi } from './src/fxui.js';
 import { startTour } from './src/tour.js';
@@ -63,7 +63,7 @@ for (const el of [v, vb]) {
 tl.addEventListener('click', onTimelineClick);
 tl.addEventListener('scroll', () => {
   const x = tl.scrollLeft;
-  if (T.lastProg >= 0 && Math.abs(x - T.lastProg) < 1) return; // өзіміз жылжыттық
+  if (!tl.clientWidth || (T.lastProg >= 0 && Math.abs(x - T.lastProg) < 1)) return; // таймлайн жасырулы (толық экран) не өзіміз жылжыттық
   T.userScrollAt = performance.now();
   if (!v.paused) v.pause();
   T.scrub = clamp(x / PPS, 0, S.duration);
@@ -182,11 +182,11 @@ $('tk-del').addEventListener('click', () => { removeTrack(); refreshUi(); commit
 // Толық экран: тек видео мен ойнату жолағы қалады.
 $('full').addEventListener('click', () => {
   if ($('editor').classList.toggle('is-full')) closeTool();
-  layoutTimeline();
+  layoutTimeline(); tl.scrollLeft = T.scrub * PPS; T.lastProg = tl.scrollLeft; // жасырылған таймлайнның айналдыруы 0-ге түседі: орнына қоямыз
 });
 // Обложка: таймлайнның басындағы батырма. Таймлайнның өз қимылдарына жетпеуі керек.
 $('tl-cover').addEventListener('pointerdown', (e) => e.stopPropagation());
-$('tl-cover').addEventListener('click', (e) => { e.stopPropagation(); v.pause(); S.tab = null; S.piece = null; S.sheet = 'cover'; refreshUi(); });
+$('tl-cover').addEventListener('click', (e) => { e.stopPropagation(); openCover(); });
 $('cv-ok').addEventListener('click', () => { $('cv-title').blur(); S.sheet = null; refreshUi(); });
 // Жоғарғы батырма: формат пен сапа парағы.
 $('res').addEventListener('click', () => { v.pause(); S.sheet = S.sheet === 'out' ? null : 'out'; refreshUi(); });

@@ -12,6 +12,7 @@ import { fillRes, outSize, placeOf, sizes } from './frame.js';
 import { trackAll } from './follow.js';
 import { writeAudio } from './exportaudio.js';
 import { runsFor } from './clips.js';
+import { coverOn, paintCover } from './cover.js';
 import { makeLookPass } from './look.js';
 import { makeSink } from './sink.js';
 import { loadCutout } from './cutout.js';
@@ -179,7 +180,9 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
       if (p && p.src === r.src && r.in >= p.end - 1e-3 && r.in - p.end < 4) q.push(r); else groups.push([r]);
     }
 
+    const lead = coverOn() ? 1 / 30 : 0; // обложка қойылса, видео сонымен басталады: бір кадр, дыбыс сонша кешігеді
     const videoJob = (async () => {
+      if (lead) { await paintCover(g, cv, size.w, size.h, tracks, lookPass, texts); await videoSource.add(0, lead); }
       let lastUi = 0;
       let outEnd = 0; // жылдамдықсыз уақытпен
       let due = 0;    // келесі кадр ең ерте қай сәтте шығады
@@ -212,7 +215,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           drawShade(g, size.w, size.h);
           if (texts.length) drawTexts(g, size.w, size.h, texts, run.tl + (from - run.in));
           sample.close();
-          await videoSource.add(outTs / speed, thin ? 1 / 30 : dur / speed);
+          await videoSource.add(lead + outTs / speed, thin ? 1 / 30 : dur / speed);
           outEnd = outTs + dur;
           const now = performance.now();
           if (now - lastUi > 150) { lastUi = now; onProgress(Math.min(0.99, outTs / total)); }
@@ -221,7 +224,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
       videoSource.close();
     })();
 
-    const audioJob = audioSource ? writeAudio(runs, tracks, audioSource, sr, ch, signal, speed) : Promise.resolve();
+    const audioJob = audioSource ? writeAudio(runs, tracks, audioSource, sr, ch, signal, speed, lead) : Promise.resolve();
 
     const results = await Promise.allSettled([videoJob, audioJob]);
     const bad = results.find((r) => r.status === 'rejected');
