@@ -1,7 +1,7 @@
 // Кіру нүктесі: батырмалар мен қимылдарды байлайды, тілді қояды, бәрін іске қосады. Қай нәрсе қай файлда екені: CLAUDE.md.
 import { getLang, onLang, setLang, t } from './i18n.js';
 import { TEMPLATES } from './text.js';
-import { $, activeCuts, outDuration, PPS, S, show, T, tl } from './src/core.js';
+import { $, activeCuts, outDuration, PPS, S, show, T, tl, toast } from './src/core.js';
 import { locate } from './src/clips.js';
 import { copyPiece, copyText } from './src/copy.js';
 import { onPieceEnd, onPieceMove, onPiecePress, pieceDrag } from './src/dragpiece.js';
@@ -25,7 +25,8 @@ import { buildBgUi } from './src/bgui.js';
 import { buildLookUi, openLook } from './src/lookui.js';
 import { buildFxUi } from './src/fxui.js';
 import { startTour } from './src/tour.js';
-import { ovBoxes } from './src/overlay.js';
+import { drawOverlay, ovBoxes } from './src/overlay.js';
+import { nextSafe, safeMode } from './src/safe.js';
 import { openExport, runExport } from './src/export.js';
 import { commit, commitSoon, hist, stepHist } from './src/history.js';
 import './src/shell.js';
@@ -178,6 +179,12 @@ $('tk-del').addEventListener('click', () => { removeTrack(); refreshUi(); commit
 $('full').addEventListener('click', () => {
   if ($('editor').classList.toggle('is-full')) closeTool();
   layoutTimeline();
+});
+// Reels аймағы: Instagram жауып қалатын жерлер. Кезекпен: сызықты рамка, сары рамка, өшіру.
+$('safe').addEventListener('click', () => {
+  if (!nextSafe()) toast(t('safe.wide'));
+  $('safe').setAttribute('aria-pressed', safeMode() ? 'true' : 'false');
+  drawOverlay();
 });
 $('help').addEventListener('click', () => { v.pause(); closeTool(); startTour(); });
 $('sb-go').addEventListener('click', () => runSubs());

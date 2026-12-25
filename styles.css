@@ -383,6 +383,9 @@ textarea:focus-visible { outline-offset: 0; }
 /* Толық экран: тек видео мен ойнату жолағы қалады. */
 .full { position: absolute; right: 6px; bottom: 6px; z-index: 2; width: 36px; height: 36px; border-radius: 9px; background: rgba(0, 0, 0, .5); color: #fff; }
 .full svg { width: 19px; height: 19px; }
+.safe { position: absolute; right: 48px; bottom: 6px; z-index: 2; width: 36px; height: 36px; border-radius: 9px; background: rgba(0, 0, 0, .5); color: #fff; }
+.safe svg { width: 19px; height: 19px; }
+.safe[aria-pressed="true"] { background: #fff; color: #000; }
 .full .i-shut, .is-full .full .i-open { display: none; }
 .is-full .full .i-shut { display: block; }
 .is-full .top, .is-full .tlw, .is-full .tray, .is-full .sheet { display: none; }

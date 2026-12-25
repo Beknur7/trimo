@@ -6,6 +6,7 @@ import { drawPics, PIC_MAX, PIC_MIN, selPic } from './pics.js';
 import { clamp, dropSel, fillStyle, openTool, openWrite, refreshUi, selectText, styleTarget } from './tools.js';
 import { drawShade } from './shade.js';
 import { drawLook } from './look.js';
+import { drawSafe } from './safe.js';
 import { allItems } from './subtitles.js';
 
 // ---------- Видео үстіндегі қабат: мәтінді көрсетеді, саусақпен жылжытуға, үлкейтуге береді ----------
@@ -57,6 +58,7 @@ export function drawOverlay() {
   drawShade(og, S.width, S.height);
   ovBoxes = drawTexts(og, S.width, S.height, items, T.scrub);
   og.restore();
+  drawSafe(og, S.width, S.height, 1 / k);
   if (drag && snapX) {
     og.fillStyle = '#F0553A';
     og.fillRect(S.width / 2 - 1 / k, 0, 2 / k, S.height);
