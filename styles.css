@@ -444,3 +444,8 @@ label.blk { cursor: pointer; }
 /* Қосулы тұрған құрал (мысалы, фотоның «Фонсыз» батырмасы). */
 .blk[aria-pressed="true"] { color: var(--accent); }
 #bg-note { margin: 8px 0 0; }
+
+/* Эффект парағында қойынды көп: экранға сыймағаны оңға жылжиды. */
+#fx-tabs { overflow-x: auto; scrollbar-width: none; }
+#fx-tabs::-webkit-scrollbar { display: none; }
+#fx-tabs button { flex: none; padding: 0 12px; }

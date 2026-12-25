@@ -1,6 +1,8 @@
 // Эффект, видеолар арасындағы өту және маска. Күйі S.fx. Бәрі grade.js шейдерінің параметріне айналады,
 // сондықтан алдын ала көру мен сақталған видео бірдей шығады.
+import { locate } from './clips.js';
 import { outTime, S } from './core.js';
+import { stabAt, stabWarm } from './stab.js';
 
 // ---------- Эффект, өту, маска ----------
 
@@ -10,12 +12,12 @@ export const MASKS = ['circle', 'box', 'wide'];
 // Адамның артындағы фон: blur бұлдыратады, қалғаны бір түске бояйды.
 export const BGS = { blur: null, black: [0, 0, 0], white: [1, 1, 1], green: [0, 0.69, 0.25] };
 // key: эффект, power: оның күші (0..1); trans: өту, tdur: ұзақтығы (сек); mask: маска, msize: өлшемі (0..1);
-// bg: фон түрі (BGS кілті), bgpow: бұлдыр күші (0..1).
-export const fxOff = () => ({ key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8, bg: null, bgpow: 0.6 });
+// bg: фон түрі (BGS кілті), bgpow: бұлдыр күші (0..1); stab: стабилизация ('on'), spow: оның күші (0..1).
+export const fxOff = () => ({ key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8, bg: null, bgpow: 0.6, stab: null, spow: 0.6 });
 
 // Түйіскен жерлер (таймлайн уақыты): екі видеоның арасы не бөлік алынып тасталған жер.
 export const joins = () => S.segs.slice(1).map((g) => g.t0);
-export const fxOn = () => !!(S.fx.key || S.fx.mask || S.fx.bg || (S.fx.trans && S.segs.length > 1));
+export const fxOn = () => !!(S.fx.key || S.fx.mask || S.fx.bg || S.fx.stab || (S.fx.trans && S.segs.length > 1));
 
 // Бір саннан әрдайым бірдей шығатын «кездейсоқ» мән (0..1): алдын ала көру мен сақтау бірдей дірілдейді.
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
@@ -76,7 +78,8 @@ const TR = {
 };
 
 // tl сәтіндегі кадрдың шейдер параметрлері. Ештеңе қолданылмаса null.
-export function fxParams(tl) {
+// shown (тек алдын ала көруде): экранда тұрған кадр { sid: видео, time: оның секунды }.
+export function fxParams(tl, shown) {
   const f = S.fx;
   const p = { aspect: S.width / S.height };
   let on = false;
@@ -98,6 +101,20 @@ export function fxParams(tl) {
     if (u !== null) {
       TR[f.trans](p, ease(1 - Math.abs(u)), u, tl);
       on = true;
+    }
+  }
+  if (f.stab) {
+    // Түзету видеоның өз кадрының үлесімен берілген; видео кадрға толық сыймаса, сол үлеске көбейтіледі.
+    const at = locate(tl);
+    const fix = stabAt(at.src, shown && shown.sid === at.src.id ? shown.time : at.local, f.spow ?? 0.6);
+    if (fix) {
+      const k = Math.min(S.width / at.src.width, S.height / at.src.height);
+      add(p, 'shx', -fix.x * (at.src.width * k) / S.width);
+      add(p, 'shy', fix.y * (at.src.height * k) / S.height);
+      mul(p, fix.zoom);
+      on = true;
+    } else {
+      stabWarm(at.src);
     }
   }
   if (f.bg) {

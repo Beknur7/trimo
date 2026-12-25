@@ -55,9 +55,9 @@ export function lookParams(look = S.look) {
 }
 
 // Кадрға қолданылатынның бәрі: түс (фильтр, баптау) мен fx.js-тегі эффект, өту, маска. tl: таймлайн сәті.
-export function frameParams(tl) {
+export function frameParams(tl, shown) {
   const p = lookParams();
-  const f = fxParams(tl);
+  const f = fxParams(tl, shown);
   if (!p && !f) return null;
   const out = { ...p, ...f, aspect: S.width / S.height };
   out.vig = ((p && p.vig) || 0) + ((f && f.vig) || 0); // виньетка екеуінде де бар: қосылады
@@ -71,9 +71,22 @@ let prev = null;
 let prevKey = '';
 let boxKey = '';
 
+// Экранда дәл қай кадр тұрғанын браузер айтады (requestVideoFrameCallback); айтпаса currentTime алынады.
+// Стабилизацияға керек: түзету көрініп тұрған кадрдікі болмаса, діріл кетпейді.
+function shownFrame(el) {
+  if (el.requestVideoFrameCallback && !el._watch) {
+    el._watch = true;
+    const on = (now, meta) => { el._shown = meta.mediaTime; el.requestVideoFrameCallback(on); };
+    el.requestVideoFrameCallback(on);
+  }
+  const near = el._shown !== undefined && Math.abs(el._shown - el.currentTime) < 0.25;
+  return { sid: el._sid, time: near ? el._shown : el.currentTime };
+}
+
 export function drawLook(ox, oy, w, h) {
   const cv = $('gl');
-  const p = frameParams(T.scrub);
+  const shown = shownFrame(v);
+  const p = frameParams(T.scrub, shown);
   if (!p) {
     if (!cv.hidden) cv.hidden = true;
     prevKey = '';
@@ -91,7 +104,7 @@ export function drawLook(ox, oy, w, h) {
   // Тоқтап тұрған кадрды қайта-қайта боямаймыз.
   // Фон ауысатын болса, модель керек: жүктелмеген болса (мысалы, артқа қайтарғаннан кейін) осы жерден жүктеледі.
   if (p.bgmode && !cutReady()) loadCutout().catch(() => {});
-  const key = [v._sid, v.currentTime, v.seeking, cw, ch, cutReady(), JSON.stringify(p)].join('|');
+  const key = [v._sid, v.currentTime, shown.time, v.seeking, cw, ch, cutReady(), JSON.stringify(p)].join('|');
   if (key === prevKey && v.paused) return;
   prevKey = key;
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }

@@ -29,7 +29,7 @@ export const S = {
   look: { key: null, amount: 1, adj: { bright: 0, contrast: 0, sat: 0, warm: 0, fade: 0, vig: 0 } }, // түс: фильтр мен баптау (look.js)
   sound: { vol: 100, bass: 0, clear: 0, tight: 0, clean: 0, echo: 0, tracks: [] }, // дауыс өңдеу (voice.js) мен дыбыс жолдары (sound.js)
   trackSel: null,
-  fx: { key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8, bg: null, bgpow: 0.6 }, // эффект, видеолар арасындағы өту, маска (fx.js)
+  fx: { key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8, bg: null, bgpow: 0.6, stab: null, spow: 0.6 }, // эффект, видеолар арасындағы өту, маска (fx.js)
   speed: 1, // бүкіл видеоның жылдамдығы (0.5 … 2)
   pics: [], picSel: null, // видео үстіндегі фотолар (pics.js)
   subBusy: false, subJob: null, subSel: null,

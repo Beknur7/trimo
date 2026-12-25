@@ -1,9 +1,10 @@
 // Эффект парағы #sh-fx: төрт қойынды (эффект, өту, маска, жылдамдық), әрқайсысында тізім, алғашқы үшеуінде ползунок.
 import { t } from '../i18n.js';
-import { $, outTime, S } from './core.js';
+import { $, outTime, S, toast } from './core.js';
 import { refreshStats } from './editor.js';
 import { EFFECTS, joins, MASKS, TRANS } from './fx.js';
 import { seek, togglePlay, v } from './play.js';
+import { stabAll } from './stab.js';
 
 // ---------- Эффект парағы ----------
 // key: S.fx ішіндегі таңдау, val: ползунок өзгертетін мән, lo/hi: ползунктың екі шетіндегі жазу.
@@ -14,7 +15,9 @@ const TABS = {
   trans: { list: TRANS, pre: 'tr.', key: 'trans', val: 'tdur', min: 0.2, max: 1.4, lo: 'vfx.short', hi: 'vfx.long' },
   mask: { list: MASKS, pre: 'mk.', key: 'mask', val: 'msize', min: 0.4, max: 1, lo: 'vfx.small', hi: 'vfx.big' },
   speed: { list: ['0.5', '0.75', '1.25', '1.5', '2'] },
+  stab: { list: ['on'], pre: 'stab.', key: 'stab', val: 'spow', min: 0, max: 1, lo: 'sd.weak', hi: 'sd.strong' },
 };
+let busy = -1; // стабилизацияға талдау жүріп жатса, оның барысы (0..1)
 const get = (name) => (name === 'speed' ? (S.speed === 1 ? null : String(S.speed)) : S.fx[TABS[name].key]);
 function set(name, key) {
   if (name === 'speed') { S.speed = key ? Number(key) : 1; refreshStats(); }
@@ -33,15 +36,30 @@ export function fillFx() {
   const on = !!get(tab);
   $('fx-range').hidden = !T.val;
   if (T.val) {
-    $('fx-val').value = Math.round((S.fx[T.val] - T.min) / (T.max - T.min) * 100);
+    $('fx-val').value = Math.round(((S.fx[T.val] ?? 0.6) - T.min) / (T.max - T.min) * 100);
     $('fx-val').disabled = !on;
     $('fx-range').classList.toggle('is-off', !on);
     $('fx-lo').textContent = t(T.lo);
     $('fx-hi').textContent = t(T.hi);
   }
-  const hint = tab === 'trans' && S.segs.length < 2 ? 'vfx.hint' : tab === 'speed' ? 'vfx.speed.hint' : null;
+  const hint = tab === 'trans' && S.segs.length < 2 ? 'vfx.hint' : tab === 'speed' ? 'vfx.speed.hint' : tab === 'stab' ? (busy >= 0 ? 'stab.run' : 'stab.hint') : null;
   $('fx-hint').hidden = !hint;
-  if (hint) $('fx-hint').textContent = t(hint);
+  if (hint) $('fx-hint').textContent = t(hint).replace('{n}', Math.round(Math.max(0, busy) * 100));
+}
+
+// Стабилизация қосылғанда видеолар бір рет талданады; барысы парақтың астында көрінеді.
+function runStab() {
+  busy = 0;
+  fillFx();
+  stabAll((p) => { busy = p; if (S.sheet === 'fx') fillFx(); }).then(() => {
+    busy = -1;
+    if (S.sheet === 'fx') fillFx();
+  }, () => {
+    busy = -1;
+    S.fx = { ...S.fx, stab: null };
+    if (S.sheet === 'fx') fillFx();
+    toast(t('stab.err'));
+  });
 }
 
 // Өту таңдалғанда бірінші түйіскен жердің алдынан ойнатып көрсетеміз.
@@ -76,6 +94,7 @@ export function buildFxUi() {
         set(name, key);
         fillFx();
         if (name === 'trans') showJoin();
+        if (name === 'stab') runStab();
       });
       $('fx-list').appendChild(b);
     }
