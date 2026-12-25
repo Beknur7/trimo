@@ -16,7 +16,7 @@ uniform sampler2D tex;
 uniform vec4 rect;
 uniform float bright, contrast, sat, warm, tint, fade, vig;
 uniform vec3 lo, hi;
-uniform float zoom, shx, shy, rot, rgb, blur, grain, seed, scan, flash, dim, bars, mshape, msize, aspect;
+uniform float zoom, shx, shy, rot, rgb, blur, grain, seed, scan, flash, dim, bars, mshape, msize, aspect, soft, glow;
 const vec3 L = vec3(0.2126, 0.7152, 0.0722);
 vec3 pick(vec2 p) {
   vec2 q = (p - rect.xy) / rect.zw;
@@ -34,6 +34,27 @@ void main() {
   if (blur > 0.0) {
     vec2 d = (p - 0.5) * blur;
     c = (c + pick(p - d) + pick(p - d * 2.0) + pick(p + d) + pick(p + d * 2.0)) / 5.0;
+  }
+  if (soft > 0.0 || glow > 0.0) {
+    // Ретушь: тері түсіне жақын жер ғана өзгереді (Cb, Cr аралығы), көз бен қас өткір қалады.
+    float cb = dot(c, vec3(-0.169, -0.331, 0.5)) + 0.5, cr = dot(c, vec3(0.5, -0.419, -0.081)) + 0.5;
+    float skin = smoothstep(0.27, 0.33, cb) * (1.0 - smoothstep(0.49, 0.53, cb)) * smoothstep(0.51, 0.55, cr) * (1.0 - smoothstep(0.69, 0.74, cr));
+    skin *= smoothstep(0.12, 0.3, dot(c, L)); // қою қас пен шаш теріге жатпайды
+    if (soft > 0.0) {
+      // Көршілерінің түсі ұқсас болса ғана араласады: әжім мен дақ жұмсарады, шеттер бұзылмайды.
+      vec3 sum = c;
+      float ws = 1.0;
+      for (int i = 1; i <= 16; i++) {
+        float fi = float(i);
+        vec3 s = pick(p + vec2(cos(fi * 2.4) / aspect, sin(fi * 2.4)) * sqrt(fi / 16.0) * 0.011);
+        vec3 d = s - c;
+        float w = exp(-dot(d, d) * 90.0);
+        sum += s * w;
+        ws += w;
+      }
+      c = mix(c, sum / ws, soft * skin);
+    }
+    c += glow * 0.1 * skin;
   }
   c += bright;
   c = (c - 0.5) * (1.0 + contrast) + 0.5;
@@ -66,7 +87,7 @@ void main() {
   }
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
-const FLOATS = ['bright', 'contrast', 'sat', 'warm', 'tint', 'fade', 'vig', 'shx', 'shy', 'rot', 'rgb', 'blur', 'grain', 'seed', 'scan', 'flash', 'dim', 'bars', 'mshape'];
+const FLOATS = ['bright', 'contrast', 'sat', 'warm', 'tint', 'fade', 'vig', 'shx', 'shy', 'rot', 'rgb', 'blur', 'grain', 'seed', 'scan', 'flash', 'dim', 'bars', 'mshape', 'soft', 'glow'];
 const ONES = ['zoom', 'msize', 'aspect']; // берілмесе 1 болатындар
 
 // Берілген canvas-қа сурет салатын бояғыш жасайды. WebGL жоқ болса null қайтарады.

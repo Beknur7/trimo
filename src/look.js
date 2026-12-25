@@ -29,8 +29,10 @@ export const LOOKS = [
 export const ADJ = [
   { key: 'bright', k: 0.22, min: -100 }, { key: 'contrast', k: 0.45, min: -100 }, { key: 'sat', k: 0.8, min: -100 },
   { key: 'warm', k: 1.1, min: -100 }, { key: 'fade', k: 0.9, min: 0 }, { key: 'vig', k: 0.8, min: 0 },
+  // Ретушь (өз қойындысында): soft теріні тегістейді, glow теріні жарықтандырады.
+  { key: 'soft', k: 1, min: 0, tab: 'ret' }, { key: 'glow', k: 1, min: 0, tab: 'ret' },
 ];
-export const lookOff = () => ({ key: null, amount: 1, adj: { bright: 0, contrast: 0, sat: 0, warm: 0, fade: 0, vig: 0 } });
+export const lookOff = () => ({ key: null, amount: 1, adj: { bright: 0, contrast: 0, sat: 0, warm: 0, fade: 0, vig: 0, soft: 0, glow: 0 } });
 
 // Шейдерге баратын соңғы параметрлер: таңдалған түр күшіне көбейтіледі, үстіне қолмен баптау қосылады.
 // Ештеңе өзгермейтін болса null (ондайда өңдеу мүлдем жүрмейді).
@@ -56,7 +58,7 @@ export function frameParams(tl) {
   const p = lookParams();
   const f = fxParams(tl);
   if (!p && !f) return null;
-  const out = { ...p, ...f };
+  const out = { ...p, ...f, aspect: S.width / S.height };
   out.vig = ((p && p.vig) || 0) + ((f && f.vig) || 0); // виньетка екеуінде де бар: қосылады
   return out;
 }

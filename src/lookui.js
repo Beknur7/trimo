@@ -1,7 +1,7 @@
-// Фильтр парағы: пресеттер, фильтрлер және қолмен баптау (жарық, контраст, қанықтық, жылулық, көмескі, виньетка).
+// Фильтр парағы: пресеттер, фильтрлер, қолмен баптау (жарық, контраст, қанықтық, жылулық, көмескі, виньетка) және ретушь.
 import { $, S } from './core.js';
 import { makeGrader } from './grade.js';
-import { ADJ, lookOff, lookParams, LOOKS } from './look.js';
+import { ADJ, lookParams, LOOKS } from './look.js';
 import { v } from './play.js';
 
 // ---------- Фильтр парағы ----------
@@ -39,7 +39,9 @@ const sign = (n) => (n > 0 ? '+' + n : String(n));
 
 export function fillLook() {
   for (const b of $('lk-tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
-  const isAdj = tab === 'adj';
+  const isAdj = tab === 'adj' || tab === 'ret';
+  const mine = (a) => (a.tab || 'adj') === tab; // баптау мен ретушьтің ползунктары бір жерде, қойындысы бөлек
+  if (isAdj && !mine(ADJ.find((x) => x.key === adjKey))) adjKey = ADJ.find(mine).key;
   $('lk-looks').hidden = isAdj;
   $('lk-adjs').hidden = !isAdj;
   for (const b of $('lk-list').children) {
@@ -51,12 +53,13 @@ export function fillLook() {
   $('lk-amount-row').classList.toggle('is-off', !S.look.key);
   for (const b of $('lk-adj').children) {
     b.setAttribute('aria-pressed', String(b.dataset.key === adjKey));
+    b.hidden = !mine(ADJ.find((x) => x.key === b.dataset.key));
     b.querySelector('i').textContent = sign(S.look.adj[b.dataset.key] || 0);
   }
   const a = ADJ.find((x) => x.key === adjKey);
   $('lk-val').min = a.min;
   $('lk-val').value = S.look.adj[adjKey] || 0;
-  $('lk-reset').disabled = !ADJ.some((x) => S.look.adj[x.key]);
+  $('lk-reset').disabled = !ADJ.some((x) => mine(x) && S.look.adj[x.key]);
 }
 
 // Парақ ашылғанда: таңдалған түрдің қойындысы ашылады, үлгілер қазіргі кадрдан жаңарады.
@@ -98,7 +101,10 @@ export function buildLookUi() {
     fillLook();
   });
   $('lk-reset').addEventListener('click', () => {
-    S.look = { ...S.look, adj: lookOff().adj };
+    // Тек ашық тұрған қойындының мәндері тазарады.
+    const adj = { ...S.look.adj };
+    for (const a of ADJ) if ((a.tab || 'adj') === tab) adj[a.key] = 0;
+    S.look = { ...S.look, adj };
     fillLook();
   });
 }
