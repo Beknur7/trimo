@@ -12,7 +12,9 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 uv;
-uniform sampler2D tex;
+uniform sampler2D tex, mask;
+uniform float bgmode, bgblur;
+uniform vec3 bgcol;
 uniform vec4 rect;
 uniform float bright, contrast, sat, warm, tint, fade, vig;
 uniform vec3 lo, hi;
@@ -21,6 +23,11 @@ const vec3 L = vec3(0.2126, 0.7152, 0.0722);
 vec3 pick(vec2 p) {
   vec2 q = (p - rect.xy) / rect.zw;
   return (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0 || q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) ? vec3(0.0) : texture2D(tex, q).rgb;
+}
+// Адам маскасы (cutout.js): 1 адам, 0 фон.
+float person(vec2 p) {
+  vec2 q = (p - rect.xy) / rect.zw;
+  return (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) ? 0.0 : smoothstep(0.3, 0.7, texture2D(mask, q).r);
 }
 void main() {
   vec2 p = uv - 0.5;
@@ -34,6 +41,25 @@ void main() {
   if (blur > 0.0) {
     vec2 d = (p - 0.5) * blur;
     c = (c + pick(p - d) + pick(p - d * 2.0) + pick(p + d) + pick(p + d * 2.0)) / 5.0;
+  }
+  if (bgmode > 0.5) {
+    vec3 bg = bgcol;
+    if (bgmode < 1.5) {
+      // Бұлдыр фон: адамға тиген үлгілер есепке алынбайды, сондықтан шетінде оның түсі жайылмайды.
+      vec3 sum = vec3(0.0);
+      float ws = 0.0;
+      // Әр нүктеде үлгілер басқа бұрышқа бұрылады: тор тәрізді өрнек шықпайды, орнына ұсақ түйір қалады.
+      float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
+      for (int i = 0; i < 32; i++) {
+        float fi = float(i) + 0.5;
+        vec2 o = p + vec2(cos(fi * 2.4 + turn) / aspect, sin(fi * 2.4 + turn)) * sqrt(fi / 32.0) * bgblur;
+        float w = 1.02 - person(o);
+        sum += pick(o) * w;
+        ws += w;
+      }
+      bg = sum / ws;
+    }
+    c = mix(bg, c, person(p));
   }
   if (soft > 0.0 || glow > 0.0) {
     // Ретушь: тері түсіне жақын жер ғана өзгереді (Cb, Cr аралығы), көз бен қас өткір қалады.
@@ -87,7 +113,7 @@ void main() {
   }
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
-const FLOATS = ['bright', 'contrast', 'sat', 'warm', 'tint', 'fade', 'vig', 'shx', 'shy', 'rot', 'rgb', 'blur', 'grain', 'seed', 'scan', 'flash', 'dim', 'bars', 'mshape', 'soft', 'glow'];
+const FLOATS = ['bright', 'contrast', 'sat', 'warm', 'tint', 'fade', 'vig', 'shx', 'shy', 'rot', 'rgb', 'blur', 'grain', 'seed', 'scan', 'flash', 'dim', 'bars', 'mshape', 'soft', 'glow', 'bgblur'];
 const ONES = ['zoom', 'msize', 'aspect']; // берілмесе 1 болатындар
 
 // Берілген canvas-қа сурет салатын бояғыш жасайды. WebGL жоқ болса null қайтарады.
@@ -116,14 +142,23 @@ export function makeGrader(canvas) {
   for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   const U = {};
-  for (const n of [...FLOATS, ...ONES, 'lo', 'hi', 'rect']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of [...FLOATS, ...ONES, 'lo', 'hi', 'rect', 'mask', 'bgmode', 'bgcol']) U[n] = gl.getUniformLocation(prog, n);
+  // Маска екінші текстурада тұрады.
+  const maskTex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, maskTex);
+  for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(U.mask, 1);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   let scratch = null;
 
   return {
     canvas,
     lost: () => gl.isContextLost(),
-    // source: видео, canvas не сурет. p: параметрлер (look.js lookParams). rect: [x, y, ені, биіктігі] 0..1 аралығында.
-    draw(source, p, rect = [0, 0, 1, 1]) {
+    // source: видео, canvas не сурет. p: параметрлер (look.js frameParams). rect: [x, y, ені, биіктігі] 0..1 аралығында.
+    // mask: адам маскасы (cutout.js personMask); ол жоқ болса фон ауыспайды.
+    draw(source, p, rect = [0, 0, 1, 1], mask = null) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       try {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -140,6 +175,13 @@ export function makeGrader(canvas) {
       gl.uniform3fv(U.lo, p.lo || [0, 0, 0]);
       gl.uniform3fv(U.hi, p.hi || [0, 0, 0]);
       gl.uniform4fv(U.rect, rect);
+      gl.uniform1f(U.bgmode, mask ? p.bgmode || 0 : 0);
+      gl.uniform3fv(U.bgcol, p.bgcol || [0, 0, 0]);
+      if (mask && p.bgmode) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, mask.w, mask.h, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, mask.data);
+        gl.activeTexture(gl.TEXTURE0);
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
   };

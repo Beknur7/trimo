@@ -8,9 +8,11 @@ import { $, outDuration, S, T } from './core.js';
 import { buildFontUi, fillFonts, openFontGroup } from './fontpick.js';
 import { v } from './play.js';
 import { neighbour, placeClip } from './pieces.js';
+import { selPic } from './pics.js';
 import { placeSel, selItem } from './selbar.js';
 import { stopDemo } from './soundplay.js';
 import { fillMix, fillSounds, fillVol } from './soundui.js';
+import { fillBg } from './bgui.js';
 import { fillFx } from './fxui.js';
 import { fillLook } from './lookui.js';
 import { fillShade } from './shade.js';
@@ -39,6 +41,7 @@ export function refreshUi() {
   $('p-sound').hidden = S.tab !== 'sound';
   $('p-track').hidden = S.tab !== 'track';
   $('p-pic').hidden = S.tab !== 'pic';
+  if (S.tab === 'pic') $('pc-cut').setAttribute('aria-pressed', String(!!selPic()?.cut));
   $('sh-snd').hidden = S.sheet !== 'snd';
   if (S.sheet === 'snd') fillSounds(); else stopDemo();
   $('sh-fx').hidden = S.sheet !== 'fx';
@@ -48,6 +51,8 @@ export function refreshUi() {
   $('sh-vol').hidden = S.sheet !== 'vol';
   if (S.sheet === 'vol') fillVol();
   $('sh-shade').hidden = S.sheet !== 'shade';
+  $('sh-bg').hidden = S.sheet !== 'bg';
+  if (S.sheet === 'bg') fillBg();
   if (S.sheet === 'shade') fillShade();
   $('sh-look').hidden = S.sheet !== 'look';
   if (S.sheet === 'look') fillLook();

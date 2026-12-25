@@ -1,5 +1,6 @@
 // Фильтр, пресет және баптау: видеоның түсі. Күйі S.look, салуы grade.js арқылы.
 import { $, S, T } from './core.js';
+import { cutReady, loadCutout, personMask } from './cutout.js';
 import { fxOn, fxParams } from './fx.js';
 import { makeGrader } from './grade.js';
 import { v } from './play.js';
@@ -88,14 +89,16 @@ export function drawLook(ox, oy, w, h) {
     Object.assign(cv.style, { left: ox + 'px', top: oy + 'px', width: w + 'px', height: h + 'px' });
   }
   // Тоқтап тұрған кадрды қайта-қайта боямаймыз.
-  const key = [v._sid, v.currentTime, v.seeking, cw, ch, JSON.stringify(p)].join('|');
+  // Фон ауысатын болса, модель керек: жүктелмеген болса (мысалы, артқа қайтарғаннан кейін) осы жерден жүктеледі.
+  if (p.bgmode && !cutReady()) loadCutout().catch(() => {});
+  const key = [v._sid, v.currentTime, v.seeking, cw, ch, cutReady(), JSON.stringify(p)].join('|');
   if (key === prevKey && v.paused) return;
   prevKey = key;
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
   // Видео кадрға толық сыймаса (пішіні басқа), ортасына қойылып, шеті қара қалады.
   const k = Math.min(w / v.videoWidth, h / v.videoHeight);
   const rw = v.videoWidth * k / w, rh = v.videoHeight * k / h;
-  prev.draw(v, p, [(1 - rw) / 2, (1 - rh) / 2, rw, rh]);
+  prev.draw(v, p, [(1 - rw) / 2, (1 - rh) / 2, rw, rh], p.bgmode ? personMask(v, v._sid + '|' + v.currentTime) : null);
   if (cv.hidden) cv.hidden = false;
 }
 
@@ -107,7 +110,7 @@ export function makeLookPass(w, h) {
   return g && ((ctx, frame, tl) => {
     const p = frameParams(tl);
     if (!p) return;
-    g.draw(frame, p);
+    g.draw(frame, p, undefined, p.bgmode ? personMask(frame) : null);
     ctx.drawImage(g.canvas, 0, 0);
   });
 }

@@ -440,3 +440,7 @@ label.blk { cursor: pointer; }
 .fxs { margin-top: 10px; margin-bottom: 12px; }
 .chips.fxs button { min-height: 40px; font-size: 13px; padding: 0 13px; }
 #fx-hint { margin: 8px 0 0; }
+
+/* Қосулы тұрған құрал (мысалы, фотоның «Фонсыз» батырмасы). */
+.blk[aria-pressed="true"] { color: var(--accent); }
+#bg-note { margin: 8px 0 0; }

@@ -24,12 +24,12 @@ export const S = {
   texts: [], sel: null, nextId: 1,
   layer: [], marks: [], piece: null, // қолмен жасалған өзгерістер қабаты, бөлу белгілері, таңдалған бөлік
   tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'clip', 'text', 'sub', 'layer', 'sound', 'track' (таңдалған дыбыс жолы), 'pic' (таңдалған фото)
-  sheet: null, // астыдан шыққан парақ: null, 'style', 'write', 'shade', 'look', 'snd', 'mix', 'vol', 'fx'
+  sheet: null, // астыдан шыққан парақ: null, 'style', 'write', 'shade', 'look', 'snd', 'mix', 'vol', 'fx', 'bg'
   shade: { key: null, power: 0.7 }, // видео үстіндегі градиент (shade.js)
   look: { key: null, amount: 1, adj: { bright: 0, contrast: 0, sat: 0, warm: 0, fade: 0, vig: 0 } }, // түс: фильтр мен баптау (look.js)
   sound: { vol: 100, bass: 0, clear: 0, tight: 0, clean: 0, echo: 0, tracks: [] }, // дауыс өңдеу (voice.js) мен дыбыс жолдары (sound.js)
   trackSel: null,
-  fx: { key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8 }, // эффект, видеолар арасындағы өту, маска (fx.js)
+  fx: { key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8, bg: null, bgpow: 0.6 }, // эффект, видеолар арасындағы өту, маска (fx.js)
   speed: 1, // бүкіл видеоның жылдамдығы (0.5 … 2)
   pics: [], picSel: null, // видео үстіндегі фотолар (pics.js)
   subBusy: false, subJob: null, subSel: null,

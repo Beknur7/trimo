@@ -20,7 +20,8 @@ import {
 } from './src/tools.js';
 import { clearSubs, removeLine, runSubs, stepSub, stopSubs } from './src/subtitles.js';
 import { buildShadeUi } from './src/shade.js';
-import { addPicFile, copyPic, nextShape, removePic } from './src/pics.js';
+import { addPicFile, copyPic, nextShape, removePic, togglePicCut } from './src/pics.js';
+import { buildBgUi } from './src/bgui.js';
 import { buildLookUi, openLook } from './src/lookui.js';
 import { buildFxUi } from './src/fxui.js';
 import { startTour } from './src/tour.js';
@@ -141,6 +142,10 @@ $('sb-clear').addEventListener('click', () => { clearSubs(); S.tab = 'text'; ref
 buildShadeUi();
 $('tab-layer').addEventListener('click', () => openTool('layer'));
 $('ly-shade').addEventListener('click', () => { S.sheet = 'shade'; refreshUi(); });
+buildBgUi();
+$('ly-bg').addEventListener('click', () => { S.sheet = 'bg'; refreshUi(); });
+$('bg-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
+$('pc-cut').addEventListener('click', async () => { const job = togglePicCut(); refreshUi(); await job; refreshUi(); commit(); });
 $('sd-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
 $('pic-file').addEventListener('change', async (e) => {
   const f = e.target.files[0];

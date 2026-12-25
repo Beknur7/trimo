@@ -1,11 +1,12 @@
 // Қабат: видеоның үстіне қойылатын фото. Күйі S.pics, суреттердің өзі жадта тұрады (тарихқа түспейді).
 import { t } from '../i18n.js';
 import { S, T, toast } from './core.js';
+import { cutPerson, loadCutout } from './cutout.js';
 
 // ---------- Фото ----------
-// Фото: { id, key, name, start, end (таймлайн уақыты), x, y (ортасы, кадрдың үлесімен), w (ені, кадр енінің үлесімен), shape }.
+// Фото: { id, key, name, start, end (таймлайн уақыты), x, y (ортасы, кадрдың үлесімен), w (ені, кадр енінің үлесімен), shape, cut (фонсыз) }.
 
-const media = new Map(); // кілт → { cv: кішірейтілген сурет, ar: ені/биіктігі }
+const media = new Map(); // кілт → { cv: кішірейтілген сурет, ar: ені/биіктігі, cut: фонсыз көшірмесі (керек болғанда жасалады) }
 let count = 0;
 export const SHAPES = ['rect', 'round', 'circle'];
 export const PIC_MIN = 0.08, PIC_MAX = 1.6;
@@ -78,6 +79,34 @@ export function nextShape() {
   if (p) p.shape = SHAPES[(SHAPES.indexOf(p.shape) + 1) % SHAPES.length];
 }
 
+// Фонсыз көшірмені дайындайды (модель керек болса жүктейді). Адам табылмаса фото бұрынғы күйінде қалады.
+async function ensureCut(key) {
+  const m = media.get(key);
+  if (!m || m.cut || m.busy) return;
+  m.busy = true;
+  try {
+    await loadCutout();
+    m.cut = cutPerson(m.cv);
+    if (!m.cut) {
+      for (const p of S.pics) if (p.key === key) p.cut = false;
+      toast(t('pic.noperson'));
+    }
+  } catch {
+    for (const p of S.pics) if (p.key === key) p.cut = false;
+    toast(t('bg.err'));
+  }
+  m.busy = false;
+}
+// Таңдалған фотоның фонын алып тастайды не қайтарады.
+export async function togglePicCut() {
+  const p = selPic();
+  if (!p) return;
+  p.cut = !p.cut;
+  if (p.cut) await ensureCut(p.key);
+}
+// Сақтау алдында: фонсыз тұрған фотолардың бәрі дайын болуы керек.
+export const prepCuts = () => Promise.all(S.pics.filter((p) => p.cut).map((p) => ensureCut(p.key)));
+
 // time сәтінде көрінетін фотоларды салады (алдын ала көру мен сақтауға ортақ). Салынғандарының орнын қайтарады.
 export function drawPics(g, W, H, time) {
   const boxes = [];
@@ -101,7 +130,8 @@ export function drawPics(g, W, H, time) {
       if (g.roundRect) g.roundRect(x, y, w, h, Math.min(w, h) * 0.12); else g.rect(x, y, w, h);
       g.clip();
     }
-    g.drawImage(m.cv, x, y, w, h);
+    if (p.cut && !m.cut) ensureCut(p.key); // артқа қайтарғаннан кейін не көшірмеде: дайын болғанша түпнұсқасы тұрады
+    g.drawImage(p.cut && m.cut ? m.cut : m.cv, x, y, w, h);
     g.restore();
     boxes.push({ pid: p.id, ...box });
   }

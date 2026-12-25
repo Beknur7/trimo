@@ -11,7 +11,8 @@ import { $, activeCuts, even, fail, fmt, fmtSize, outDuration, S, show } from '.
 import { writeAudio } from './exportaudio.js';
 import { runsFor } from './clips.js';
 import { makeLookPass } from './look.js';
-import { drawPics } from './pics.js';
+import { loadCutout } from './cutout.js';
+import { drawPics, prepCuts } from './pics.js';
 import { setBar, UserError } from './open.js';
 import { drawShade } from './shade.js';
 import { v } from './play.js';
@@ -143,6 +144,8 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
 
     const cv = 'OffscreenCanvas' in window ? new OffscreenCanvas(size.w, size.h) : Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
     const g = cv.getContext('2d', { alpha: false });
+    if (S.fx.bg) await loadCutout();
+    await prepCuts();
     const lookPass = makeLookPass(size.w, size.h); // фильтр, эффект, өту не маска қойылса, әр кадр шейдерден өтеді
 
     let vCodec = 'avc';

@@ -7,12 +7,15 @@ import { outTime, S } from './core.js';
 export const EFFECTS = ['cinema', 'push', 'pulse', 'shake', 'glitch', 'vhs', 'film', 'dream'];
 export const TRANS = ['fade', 'white', 'zoom', 'spin', 'slide', 'glitch'];
 export const MASKS = ['circle', 'box', 'wide'];
-// key: эффект, power: оның күші (0..1); trans: өту, tdur: ұзақтығы (сек); mask: маска, msize: өлшемі (0..1).
-export const fxOff = () => ({ key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8 });
+// Адамның артындағы фон: blur бұлдыратады, қалғаны бір түске бояйды.
+export const BGS = { blur: null, black: [0, 0, 0], white: [1, 1, 1], green: [0, 0.69, 0.25] };
+// key: эффект, power: оның күші (0..1); trans: өту, tdur: ұзақтығы (сек); mask: маска, msize: өлшемі (0..1);
+// bg: фон түрі (BGS кілті), bgpow: бұлдыр күші (0..1).
+export const fxOff = () => ({ key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8, bg: null, bgpow: 0.6 });
 
 // Түйіскен жерлер (таймлайн уақыты): екі видеоның арасы не бөлік алынып тасталған жер.
 export const joins = () => S.segs.slice(1).map((g) => g.t0);
-export const fxOn = () => !!(S.fx.key || S.fx.mask || (S.fx.trans && S.segs.length > 1));
+export const fxOn = () => !!(S.fx.key || S.fx.mask || S.fx.bg || (S.fx.trans && S.segs.length > 1));
 
 // Бір саннан әрдайым бірдей шығатын «кездейсоқ» мән (0..1): алдын ала көру мен сақтау бірдей дірілдейді.
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
@@ -96,6 +99,12 @@ export function fxParams(tl) {
       TR[f.trans](p, ease(1 - Math.abs(u)), u, tl);
       on = true;
     }
+  }
+  if (f.bg) {
+    p.bgmode = f.bg === 'blur' ? 1 : 2;
+    p.bgcol = BGS[f.bg] || [0, 0, 0];
+    p.bgblur = 0.01 + 0.04 * (f.bgpow ?? 0.6);
+    on = true;
   }
   if (f.mask) {
     p.mshape = MASKS.indexOf(f.mask) + 1;
