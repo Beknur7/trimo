@@ -82,7 +82,7 @@ export async function runExport() {
   try {
     const texts = [...subItems(), ...S.texts.filter((x) => x.text.trim())];
     await Promise.allSettled(texts.map((x) => loadFont(x.font)));
-    const { blob, audioCodec } = await exportVideo(runsFor(kept), outSize(), S.abort.signal, (p) => setBar('ex', p), texts);
+    const { blob, audioCodec, prof } = await exportVideo(runsFor(kept), outSize(), S.abort.signal, (p) => setBar('ex', p), texts);
     if (S.resultUrl) URL.revokeObjectURL(S.resultUrl);
     S.resultUrl = URL.createObjectURL(blob);
     const base = S.name.replace(/\.[^.]+$/, '') || 'video';
@@ -94,13 +94,14 @@ export async function runExport() {
     let info = t('ex.info', { dur: fmt(outDuration()), size: fmtSize(blob.size), secs });
     if (!audioCodec) info += t('ex.nosound');
     else if (audioCodec !== 'aac') info += t('ex.opus');
+    if (secs > outDuration() * 0.5) info += t('ex.prof', { n: prof.n, a: Math.round(prof.wait / 1000), b: Math.round(prof.draw / 1000), c: Math.round(prof.enc / 1000), fps: prof.fps, size: S.width + '×' + S.height }); // баяу жиналса, уақыт қайда кеткені көрінеді (уақытша: телефондағы жылдамдықты білу үшін)
     $('ex-info').textContent = info;
 
     const share = $('ex-share');
     const f = new File([blob], fileName, { type: 'video/mp4' });
     share.hidden = !(navigator.canShare && navigator.canShare({ files: [f] }));
     share.onclick = () => navigator.share({ files: [f] }).catch(() => {});
-    S.result = { blob, fileName, audioCodec, secs };
+    S.result = { blob, fileName, audioCodec, secs, prof };
 
     $('ex-run').hidden = true;
     $('ex-done').hidden = false;
@@ -180,18 +181,22 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
       if (p && p.src === r.src && r.in >= p.end - 1e-3 && r.in - p.end < 4) q.push(r); else groups.push([r]);
     }
 
+    const prof = { wait: 0, draw: 0, enc: 0, n: 0, fps: 0 }; // уақыт қайда кетті, мс: кадрды күту, салу, кодтау; fps: түпнұсқаның кадр жиілігі
     const lead = coverOn() ? 1 / 30 : 0; // обложка қойылса, видео сонымен басталады: бір кадр, дыбыс сонша кешігеді
     const videoJob = (async () => {
       if (lead) { await paintCover(g, cv, size.w, size.h, tracks, lookPass, texts); await videoSource.add(0, lead); }
-      let lastUi = 0;
+      let lastUi = 0, mark = performance.now();
       let outEnd = 0; // жылдамдықсыз уақытпен
       let due = 0;    // келесі кадр ең ерте қай сәтте шығады
       for (const grp of groups) {
         const { vt } = await tracks(grp[0].src);
+        prof.fps = Math.round((await vt.computePacketStats(60)).averagePacketRate);
+        const slim = thin || prof.fps > 33; // 30 кадр/с-тен жиі түсірілген видео 30-ға түсіріледі (CapCut-тағыдай): кодтау екі есе аз
         const sink = new VideoSampleSink(vt);
         let si = 0;
         for await (const sample of sink.samples(grp[0].in, grp[grp.length - 1].end)) {
           if (signal.aborted) { sample.close(); throw abortError(); }
+          const t1 = performance.now();
           const ts = sample.timestamp;
           const te = ts + (sample.duration || 1 / 30);
           while (si < grp.length && ts >= grp[si].end) si++;
@@ -203,7 +208,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           const dur = Math.min(te, run.end) - from - (outTs - (run.o + from - run.in));
           if (te <= run.in + 1e-4 || dur < 1e-3) { sample.close(); continue; }
           // Тездетілген видеода кадр жиілігі 30-дан аспасын: ерте келген кадр салынбайды.
-          if (thin && outTs / speed < due - 0.004) { sample.close(); outEnd = outTs + dur; continue; }
+          if (slim && outTs / speed < due - 0.004) { sample.close(); outEnd = outTs + dur; continue; }
           due = outTs / speed + 1 / 30;
           g.fillStyle = '#000';
           g.fillRect(0, 0, size.w, size.h);
@@ -215,9 +220,11 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           drawShade(g, size.w, size.h);
           if (texts.length) drawTexts(g, size.w, size.h, texts, run.tl + (from - run.in));
           sample.close();
-          await videoSource.add(lead + outTs / speed, thin ? 1 / 30 : dur / speed);
+          const t2 = performance.now();
+          await videoSource.add(lead + outTs / speed, slim ? 1 / 30 : dur / speed);
           outEnd = outTs + dur;
           const now = performance.now();
+          prof.wait += t1 - mark; prof.draw += t2 - t1; prof.enc += now - t2; prof.n++; mark = now;
           if (now - lastUi > 150) { lastUi = now; onProgress(Math.min(0.99, outTs / total)); }
         }
       }
@@ -232,7 +239,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
 
     await output.finalize();
     onProgress(1);
-    return { blob: sink ? sink.blob('video/mp4') : new Blob([output.target.buffer], { type: 'video/mp4' }), audioCodec: aCodec };
+    return { blob: sink ? sink.blob('video/mp4') : new Blob([output.target.buffer], { type: 'video/mp4' }), audioCodec: aCodec, prof };
   } catch (e) {
     if (started) await output.cancel().catch(() => {});
     throw e;
