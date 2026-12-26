@@ -78,6 +78,8 @@ export function draw() {
     canvas.style.height = TLH + 'px';
     tlIn.style.height = TLH + 'px';
     tl.parentElement.style.height = Math.min(TLH, TL_MAX) + 'px'; // қатар қосылғанда таспа биіктейді, шегінен асса тігінен айналады
+    tl.classList.toggle('tall', TLH > TL_MAX);
+    if (TLH <= TL_MAX) tl.scrollTop = 0;
     layoutTimeline();
   }
   reveal();

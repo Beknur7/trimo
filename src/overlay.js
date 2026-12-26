@@ -8,7 +8,7 @@ import { clamp, dropSel, fillStyle, openTool, openWrite, refreshUi, selectText, 
 import { drawShade, shadeAt } from './shade.js';
 import { drawLook } from './look.js';
 import { drawSafe } from './safe.js';
-import { drawMark } from './mark.js';
+import { drawMark, markHit, openMark } from './mark.js';
 import { drawCover } from './cover.js';
 import { allItems } from './subtitles.js';
 
@@ -134,7 +134,8 @@ ov.addEventListener('pointerdown', (e) => {
     // Мәтінге тимесе, астындағы фотоны іздейміз.
     const pb = [...picBoxes].reverse().find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
     const pic = pb && S.pics.find((x) => x.id === pb.pid);
-    if (!pic) { tapDown = true; return; }
+    // Бос жер басылды: trimo белгісінің үсті болса оның парағы ашылады, әйтпесе ойнату-тоқтату.
+    if (!pic) { if (markHit(p.x, p.y, S.width, S.height)) { v.pause(); openMark(); } else tapDown = true; return; }
     v.pause();
     drag = { mode: 'move', free: true, item: pic, dx: p.x - pic.x * S.width, dy: p.y - pic.y * S.height, sx: e.clientX, sy: e.clientY, moved: false, wasSel: false };
     if (S.tab !== 'pic' || S.picSel !== pic.id) {

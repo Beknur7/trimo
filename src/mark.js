@@ -1,8 +1,10 @@
 // Trimo белгісі (водяной знак): жоғарғы сол бұрыштағы кішкентай логотип пен видеоның соңындағы 1,5 секундтық кадр.
-// Әдепкіде қосулы, сақтау бетіндегі қосқышпен өшіріледі; таңдау телефонда сақталады (монтаж емес, тарихқа да, жобаға да кірмейді).
+// Әдепкіде қосулы. Қосқышы үш жерде: төмендегі «Белгі» батырмасының парағы #sh-mark (видеодағы белгінің өзін басса да ашылады) және сақтау беті.
+// Таңдау телефонда сақталады (монтаж емес, тарихқа да, жобаға да кірмейді).
 // Салу алдын ала көру мен сақтауға ортақ. Автомат сынақта әдепкіде өшірулі: ескі сынақтар кадрдың бұрышындағы түсті оқиды.
 import { t } from '../i18n.js';
-import { $ } from './core.js';
+import { $, S } from './core.js';
+import { refreshUi } from './tools.js';
 
 const KEY = 'trimo-mark';
 export const END = 1.5; // соңғы кадрдың ұзақтығы, сек
@@ -93,12 +95,36 @@ export async function paintEnd(g, w, h, add, at, fps) {
   for (let i = 0; i < n; i++) { endCard(g, w, h, i / n); await add(at + i / fps, 1 / fps); }
 }
 
+// Нүкте бұрыштағы белгіге тиді ме (кадр өлшемімен): overlay.js видеоны басқанда сұрайды.
+export function markHit(x, y, w, h) {
+  if (!on) return false;
+  const tall = w / h < 0.6, u = Math.min(w, h);
+  const s = u * 0.058, x0 = tall ? w * 0.072 : u * 0.05, y0 = tall ? h * 0.118 : u * 0.05, pad = s * 0.5;
+  return x >= x0 - pad && x <= x0 + s * 3.7 + pad && y >= y0 - pad && y <= y0 + s + pad;
+}
+
+export function openMark() {
+  S.sheet = 'mark';
+  S.tab = null;
+  S.piece = null;
+  refreshUi();
+}
+
+export function fillMark() {
+  $('mk-on').checked = on;
+  $('ex-mark').checked = on;
+}
+
 export function buildMarkUi(redraw) {
-  const box = $('ex-mark');
-  box.checked = on;
-  box.addEventListener('change', () => {
-    on = box.checked;
-    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* сақталмаса да осы сеанста істейді */ }
-    redraw();
-  });
+  for (const box of [$('ex-mark'), $('mk-on')]) {
+    box.checked = on;
+    box.addEventListener('change', () => {
+      on = box.checked;
+      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* сақталмаса да осы сеанста істейді */ }
+      fillMark();
+      redraw();
+    });
+  }
+  $('tab-mark').addEventListener('click', openMark);
+  $('mk-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
 }

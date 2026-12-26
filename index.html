@@ -185,6 +185,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 L13.8 9.2 L19.5 11 L13.8 12.8 L12 18.5 L10.2 12.8 L4.5 11 L10.2 9.2 Z M18.5 15.5 V20 M16.2 17.8 H20.8"/></svg>
           <span data-i18n="vfx">Эффект</span>
         </button>
+        <button class="blk" id="tab-mark" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M11 8 V14 Q11 16.5 13.5 16.5 H15 M8.5 10.5 H14.5"/></svg>
+          <span data-i18n="mark.tab">Белгі</span>
+        </button>
       </nav>
 
       <div class="tool" id="p-cut" hidden>
@@ -414,6 +418,15 @@
         <input id="vl-val" type="range" min="0" max="200" step="1" value="100" aria-label="Дыбыс күші" data-i18n-aria="snd.vol">
         <b id="vl-n">100%</b>
       </div>
+    </div>
+
+    <div class="sheet" id="sh-mark" hidden>
+      <div class="sh-h">
+        <b class="sh-t" data-i18n="mark.sw">trimo белгісі</b>
+        <button class="ic ic-ok" id="mk-ok" type="button" aria-label="Дайын" data-i18n-aria="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg></button>
+      </div>
+      <label class="sw sw-all" for="mk-on"><span data-i18n="mark.show">Видеода көрсету</span><input id="mk-on" type="checkbox" checked></label>
+      <p class="hint" data-i18n="mark.hint">Бұрышта логотип, соңында 1,5 секундтық «trimo» кадры.</p>
     </div>
 
     <div class="sheet" id="sh-trans" hidden>
