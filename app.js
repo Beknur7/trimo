@@ -26,6 +26,7 @@ import { buildLayerUi } from './src/layerui.js';
 import { buildOutUi, ensureFollow } from './src/outui.js';
 import { buildPackUi, packAfterOpen } from './src/packui.js';
 import { buildProjectsUi, fillProjects, saveNow, startProject } from './src/projects.js';
+import { buildSheetDrag } from './src/sheetdrag.js';
 import { buildTextUi, liftSheet } from './src/textui.js';
 import { buildCoverUi, openCover } from './src/cover.js';
 import { startTour } from './src/tour.js';
@@ -130,6 +131,7 @@ $('retakes').addEventListener('change', (e) => {
 
 buildStyleUi();
 buildTextUi();
+buildSheetDrag();
 buildPackUi();
 buildProjectsUi();
 $('tab-cut').addEventListener('click', () => openTool('cut'));

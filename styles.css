@@ -378,8 +378,21 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 
 /* Астыдан шығатын парақ: таймлайнның үстін жабады, видеоға тимейді. */
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding: 4px 12px 10px; background: var(--surface); border-top: 1px solid var(--line2); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 30px rgba(0, 0, 0, .5); }
-#sh-style { height: 222px; }
-#sh-style:has(#st-in-row:not([hidden])) { height: 270px; } /* мәтінде үстінде жазу өрісі бар */
+#sh-style { display: flex; flex-direction: column; height: 236px; padding-top: 0; transition: height .2s ease; }
+#sh-style[hidden] { display: none; }
+#sh-style:has(#st-in-row:not([hidden])) { height: 284px; } /* мәтінде үстінде жазу өрісі бар */
+/* Тұтқаны жоғары тартса парақ биіктейді (sheetdrag.js); ішіндегісі сыймаса тігінен айналады. */
+#sh-style.tall, #sh-style.tall:has(#st-in-row:not([hidden])) { height: min(66%, 580px); }
+#sh-style.drag { transition: none; }
+.sh-grip { flex: none; display: flex; align-items: center; justify-content: center; height: 20px; margin: 0 -12px; touch-action: none; cursor: ns-resize; }
+.sh-grip i { width: 38px; height: 4px; border-radius: 2px; background: var(--line2); }
+#sh-style > * { flex: none; }
+#sh-style .sh-b { flex: 1 1 0; min-height: 0; margin: 0 -12px; padding: 10px 12px 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+#sh-style .sh-b::-webkit-scrollbar { display: none; }
+/* Бұл парақта тізімдер шетке кетпейді, астына түседі. */
+#sh-style .chips { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+#sh-style .tpls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#sh-style #st-all-row { position: sticky; bottom: -6px; margin: 10px -12px 0; padding: 9px 14px; background: var(--surface); border-top: 1px solid var(--line); }
 .sh-h { display: flex; align-items: center; gap: 6px; }
 .sh-tabs { flex: 1; min-width: 0; display: flex; }
 .sh-tabs button { flex: 1; min-width: 0; min-height: 42px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink2); font-size: 13px; font-weight: 600; }
@@ -400,8 +413,8 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .chips button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 10px; background: transparent; font-size: 17px; white-space: nowrap; }
 .chips button[aria-pressed="true"] { border-color: #fff; background: var(--raise); }
 .chips button:active { background: var(--raise); }
-.tpls button, .tpls button:active { min-width: 86px; min-height: 58px; border: 1.5px solid var(--line2); background: #000; font-size: 18px; }
-.tpls button[aria-pressed="true"] { border-color: #fff; background: #000; }
+.tpls button, .tpls button:active { min-width: 0; min-height: 54px; padding: 0 4px; border: 1px solid var(--line); border-radius: 10px; background: #0A0A0B; font-size: 16px; overflow: hidden; }
+.tpls button[aria-pressed="true"] { border-color: #fff; background: #0A0A0B; }
 .tpls button span { padding: 2px 7px; border-radius: 5px; }
 .tpls button span[data-up] { text-transform: uppercase; }
 .seg-s { margin-bottom: 0; }
@@ -540,3 +553,26 @@ label.blk { cursor: pointer; }
 /* trimo белгісінің парағы */
 #sh-mark .sw-all { margin-top: 12px; font-size: 15px; }
 #sh-mark .hint { margin: 8px 2px 4px; }
+
+/* Кез келген түс (colorpick.js): түрлі түсті нүкте, панель, пипетка */
+.dots .dot-any { background: conic-gradient(#f33, #fd0, #3d3, #2cf, #36f, #d3f, #f33); position: relative; }
+.dots .dot-any::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--c, transparent); box-shadow: 0 0 0 2px var(--surface); }
+.dots .dot-any[aria-pressed="false"]::after { background: var(--surface); }
+.dots .dot-any[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cp { margin-top: 12px; }
+.cp[hidden] { display: none; }
+.cp canvas { display: block; width: 100%; border-radius: 10px; touch-action: none; cursor: crosshair; }
+.cp-sv { height: 104px; }
+.cp-hue { height: 22px; margin-top: 10px; border-radius: 11px !important; }
+.cp-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.cp-pip { display: flex; align-items: center; gap: 6px; min-height: 38px; font-size: 13px; }
+.cp-pip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.cp-pip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.cp-hex { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 8px; color: var(--ink2); font-size: 16px; }
+.cp-hex input { flex: 1; min-width: 0; border: 0; padding: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; letter-spacing: .04em; text-transform: uppercase; outline: none; }
+.cp-now { flex: none; width: 38px; height: 38px; border-radius: 8px; border: 1px solid var(--line2); background: var(--c, #fff); }
+.pip { position: absolute; inset: 0; z-index: 4; touch-action: none; cursor: crosshair; }
+.pip[hidden] { display: none; }
+.pip span { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, .62); font-size: 13px; white-space: nowrap; pointer-events: none; }
+.pip i { display: none; position: absolute; width: 54px; height: 54px; margin: -72px 0 0 -27px; border-radius: 50%; border: 3px solid #fff; background: var(--c, #fff); box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 4px 14px rgba(0, 0, 0, .5); pointer-events: none; }
+.pip i::after { content: ""; position: absolute; left: 20px; top: 65px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }

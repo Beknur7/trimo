@@ -4,9 +4,11 @@ import { $, S } from './core.js';
 import { t } from '../i18n.js';
 import { ANIM_IN, ANIM_LOOP, ANIM_OFF, ANIM_OUT } from '../textanim.js';
 import { COLORS } from '../text.js';
+import { buildColorPick, fillPick, mountPick } from './colorpick.js';
 import { seek, v } from './play.js';
+import { keyboardUp } from './sheetdrag.js';
 import { curLine } from './subtitles.js';
-import { selText, styleTarget } from './tools.js';
+import { fillStyle, selText, styleTarget } from './tools.js';
 
 let fxKey = 'ow';   // Эффект қойындысында ашық тұрғаны: ow обводка, gw сияние, op мөлдірлік
 let animKey = 'in'; // Анимация қойындысында ашық тұрғаны
@@ -25,6 +27,7 @@ export function liftSheet() {
   const move = hid > 40 ? `translateY(${-Math.round(hid)}px)` : '';
   $('sh-write').style.transform = move;
   $('sh-style').style.transform = move;
+  if (move) keyboardUp();
 }
 
 // ---------- Толтыру ----------
@@ -49,6 +52,7 @@ export function fillTextFx(it) {
     b.hidden = b.dataset.kind !== animKey && b.dataset.kind !== 'none';
     b.setAttribute('aria-pressed', String(b.dataset.kind === 'none' ? !cur : b.dataset.key === cur));
   }
+  fillPick();
 }
 
 // Таңдалған анимацияны бірден көрсетеді: мәтіннің басынан (шығу болса соңынан) ойнатып, өзі тоқтайды.
@@ -89,6 +93,16 @@ export function buildTextUi() {
   };
   dot(null, 0);
   COLORS.forEach(dot);
+  // Кез келген түс: мәтіннің өз түсі мен эффекттің (обводка, сияние) түсі.
+  buildColorPick();
+  mountPick($('st-colors'), () => styleTarget()?.color, (c) => { const it = styleTarget(); if (it) { it.color = c; it.tpl = null; } }, fillStyle);
+  mountPick($('st-fxc'), () => { const it = styleTarget(); return it && COL[fxKey] ? it[COL[fxKey]] : null; }, (c) => {
+    const it = styleTarget();
+    if (!it || !COL[fxKey]) return;
+    it[COL[fxKey]] = c;
+    if (!(it[fxKey] > 0)) it[fxKey] = 0.5;
+    it.tpl = null;
+  }, fillStyle);
   $('st-fxv').addEventListener('input', (e) => {
     const it = styleTarget();
     if (!it) return;

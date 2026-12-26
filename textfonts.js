@@ -1,18 +1,27 @@
 // Мәтін қаріптері: тізімі, жүктеу, canvas-қа арналған жазылуы. text.js осыны қайта экспорттайды.
-// group: қаріп таңдағыштағы блогы, әрқайсысында 15 қаріп. top: жиі қолданылатындар (қазақ әріптері толық);
+// group: қаріп таңдағыштағы блогы. top: жиі қолданылатындар, 24 қаріп (қазақ әріптері толық); қалғандарында 15-тен;
 // kz: қазақ әріптері толық; ru: орысша бар, қазақ әріптері жоқ; it: курсив (қазақ әріптері толық); en: тек латын.
-// Файлдары fonts/t/<key>.woff2, C:\\hf\\trimo-build ішіндегі fonts.py, fonts2.py, fonts3.py жасайды.
+// Файлдары fonts/t/<key>.woff2, C:\\hf\\trimo-build ішіндегі fonts.py, fonts2.py, fonts3.py, fonts4.py жасайды.
 export const FONT_GROUPS = ['top', 'kz', 'ru', 'it', 'en'];
 export const FONTS = [
   { key: 'montserrat', name: 'Montserrat', weight: 800, group: 'top' },
+  { key: 'montblack', name: 'Montserrat Black', weight: 900, group: 'top' },
   { key: 'jostkz', name: 'Jost', weight: 700, group: 'top' },
+  { key: 'jostx', name: 'Jost ExtraBold', weight: 800, group: 'top' },
   { key: 'oswald', name: 'Oswald', weight: 600, group: 'top' },
   { key: 'inter', name: 'Inter', weight: 700, group: 'top' },
+  { key: 'interblack', name: 'Inter Black', weight: 900, group: 'top' },
   { key: 'golos', name: 'Golos', weight: 700, group: 'top' },
   { key: 'rubik', name: 'Rubik', weight: 700, group: 'top' },
+  { key: 'rubikblack', name: 'Rubik Black', weight: 900, group: 'top' },
   { key: 'onest', name: 'Onest', weight: 700, group: 'top' },
+  { key: 'nunitoblack', name: 'Nunito Black', weight: 900, group: 'top' },
+  { key: 'ptsans', name: 'PT Sans', weight: 700, group: 'top' },
+  { key: 'sourcesans', name: 'Source Sans', weight: 700, group: 'top' },
+  { key: 'rubikmono', name: 'Rubik Mono', weight: 400, group: 'top' },
   { key: 'playfair', name: 'Playfair', weight: 700, range: '400 900', group: 'top' },
   { key: 'lora', name: 'Lora', weight: 600, range: '400 700', group: 'top' },
+  { key: 'alegreya', name: 'Alegreya', weight: 700, group: 'top' },
   { key: 'caveat', name: 'Caveat', weight: 700, group: 'top' },
   { key: 'lobster', name: 'Lobster', weight: 400, group: 'top' },
   { key: 'pacifico', name: 'Pacifico', weight: 400, group: 'top' },

@@ -102,6 +102,7 @@
       <video id="v2" playsinline preload="auto"></video>
       <canvas id="gl" class="gl" hidden></canvas>
       <canvas id="ov" aria-label="Видео" data-i18n-aria="stage"></canvas>
+      <div class="pip" id="pip" hidden><i id="pip-l"></i><span data-i18n="cp.pick">Түсі керек жерді бас</span></div>
       <p class="toast" id="toast" role="status" hidden></p>
       <button class="ic safe" id="safe" type="button" aria-pressed="false" aria-label="Reels аймағы" data-i18n-aria="safe">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="2.5" width="13" height="19" rx="2.5"/><path d="M8.5 6.5 H15.5 V13 H13.5 V17 H8.5 Z" stroke-dasharray="1.6 1.9"/></svg>
@@ -310,6 +311,7 @@
     </div>
 
     <div class="sheet" id="sh-style" hidden>
+      <div class="sh-grip" id="st-grip" role="button" tabindex="0" aria-expanded="false" aria-label="Парақты үлкейту" data-i18n-aria="sh.grip"><i></i></div>
       <div class="st-in" id="st-in-row"><input id="st-input" type="text" placeholder="Мәтінді жаз" data-i18n-ph="wr.ph" aria-label="Мәтін" data-i18n-aria="text" autocomplete="off" enterkeyhint="done"></div>
       <div class="sh-h">
         <div class="sh-tabs sh-tabs-x" id="st-tabs" role="tablist" aria-label="Мәтіннің түрі" data-i18n-aria="st.label">
@@ -332,6 +334,18 @@
       <div class="sh-b" data-tab="color">
         <div class="seg seg-s" id="st-styles" role="group" aria-label="Түрі" data-i18n-aria="st.look"></div>
         <div class="dots" id="st-colors" role="group" aria-label="Түс" data-i18n-aria="st.color"></div>
+        <div class="cp" id="cp" hidden>
+          <canvas class="cp-sv" id="cp-sv" width="320" height="104"></canvas>
+          <canvas class="cp-hue" id="cp-hue" width="320" height="22"></canvas>
+          <div class="cp-row">
+            <button class="pill cp-pip" id="cp-pip" type="button" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6.5 L17.5 10 M12.5 8 L16 11.5 L8.5 19 H5 V15.5 Z M15.2 5.3 Q17.2 3.3 19 5 Q20.7 6.8 18.7 8.8"/></svg>
+              <span data-i18n="cp.pip">Кадрдан алу</span>
+            </button>
+            <label class="cp-hex"><span>#</span><input id="cp-hex" type="text" maxlength="6" placeholder="FFFFFF" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Түс коды" data-i18n-aria="cp.code"></label>
+            <i class="cp-now" id="cp-now"></i>
+          </div>
+        </div>
       </div>
       <div class="sh-b" data-tab="size">
         <div class="range">
