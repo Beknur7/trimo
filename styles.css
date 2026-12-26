@@ -530,3 +530,7 @@ label.blk { cursor: pointer; }
 #fx-tabs { overflow-x: auto; scrollbar-width: none; }
 #fx-tabs::-webkit-scrollbar { display: none; }
 #fx-tabs button { flex: none; padding: 0 12px; }
+
+/* Сақтау бетіндегі trimo белгісінің қосқышы */
+.ex-mark { margin-top: 18px; font-size: 15px; }
+.ex-mark-h { margin: 6px 2px 18px; }

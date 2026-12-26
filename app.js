@@ -21,6 +21,7 @@ import {
 import { clearSubs, removeLine, runSubs, stepSub, stopSubs } from './src/subtitles.js';
 import { buildGapUi } from './src/gap.js';
 import { buildTransUi } from './src/transui.js';
+import { buildMarkUi } from './src/mark.js';
 import { buildLayerUi } from './src/layerui.js';
 import { buildOutUi, ensureFollow } from './src/outui.js';
 import { buildPackUi, packAfterOpen } from './src/packui.js';
@@ -153,6 +154,7 @@ $('sb-clear').addEventListener('click', () => { clearSubs(); S.tab = 'text'; ref
 buildLayerUi();
 buildGapUi();
 buildTransUi();
+buildMarkUi(drawOverlay);
 buildOutUi();
 buildCoverUi();
 // Дыбыс: музыка, эффект, өз файлың, дауыс өңдеу; таңдалған дыбыс жолының құралдары.

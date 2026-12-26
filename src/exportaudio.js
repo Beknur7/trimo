@@ -8,7 +8,8 @@ import { makeStretcher } from './stretch.js';
 
 // runs: қалатын бөліктер (clips.js runsFor); tracks(src): сол видеоның ашылған жолдары; sr, ch: шығатын пішін.
 // speed 1 болмаса, видеоның дыбысы үнін сақтап созылады не қысылады; музыка өз жылдамдығымен қалады.
-export async function writeAudio(runs, tracks, audioSource, sr, ch, signal, speed = 1, lead = 0) {
+// tail: видеоның соңына қосылатын кадрдың (trimo белгісі) ұзақтығындай тыныштық.
+export async function writeAudio(runs, tracks, audioSource, sr, ch, signal, speed = 1, lead = 0, tail = 0) {
   let outFrames = 0; // бөліктерден неше үлгі алынды
   let wrote = 0;     // файлға неше үлгі жазылды (араластырғыш бөлік-бөлігімен қайтарады, сондықтан кешігіп жүреді)
   const write = async (data) => {
@@ -59,5 +60,6 @@ export async function writeAudio(runs, tracks, audioSource, sr, ch, signal, spee
   }
   if (stretch) for (const [d, n] of stretch.flush()) await mix(d, n);
   if (mixer) for (const part of await mixer.flush()) await write(part);
+  if (tail > 0) await write(new Float32Array(Math.round(tail * sr) * ch));
   audioSource.close();
 }

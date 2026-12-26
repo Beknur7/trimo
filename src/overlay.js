@@ -8,6 +8,7 @@ import { clamp, dropSel, fillStyle, openTool, openWrite, refreshUi, selectText, 
 import { drawShade, shadeAt } from './shade.js';
 import { drawLook } from './look.js';
 import { drawSafe } from './safe.js';
+import { drawMark } from './mark.js';
 import { drawCover } from './cover.js';
 import { allItems } from './subtitles.js';
 
@@ -63,6 +64,7 @@ export function drawOverlay() {
   // Тоқтап тұрғанда таңдалған мәтін анимациясыз салынады: кіру анимациясының басында көрінбей қалмасын.
   ovBoxes = drawTexts(og, S.width, S.height, items, T.scrub, !v.paused ? null : S.tab === 'text' ? S.sel : S.tab === 'sub' && S.subSel ? 'sub' + S.subSel : null);
   og.restore();
+  drawMark(og, S.width, S.height);
   drawSafe(og, S.width, S.height, 1 / k);
   drawCover(og, S.width, S.height, 1 / k);
   if (drag && snapX) {

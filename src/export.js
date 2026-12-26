@@ -1,7 +1,7 @@
 // Сақтау: кесілген видеоны мәтінімен қайта жинап, файл етіп беру.
 import { keptSegments } from '../detect.js';
 import { t } from '../i18n.js';
-import { drawTexts, loadFont } from '../text.js';
+import { loadFont } from '../text.js';
 import {
   ALL_FORMATS, AudioSampleSource, BlobSource, BufferTarget, canEncodeVideo,
   CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output,
@@ -17,9 +17,10 @@ import { makeLookPass } from './look.js';
 import { makeSink } from './sink.js';
 import { loadCutout } from './cutout.js';
 import { stabAll } from './stab.js';
-import { drawPics, prepCuts, vidFrames } from './pics.js';
+import { prepCuts } from './pics.js';
 import { setBar, UserError } from './open.js';
-import { drawShade, shadeAt } from './shade.js';
+import { paintLayers } from './exportdraw.js';
+import { markTail, paintEnd } from './mark.js';
 import { v } from './play.js';
 import { subItems } from './subtitles.js';
 
@@ -91,7 +92,7 @@ export async function runExport() {
     $('ex-dl').href = S.resultUrl;
     $('ex-dl').download = fileName;
     const secs = Math.round((performance.now() - t0) / 1000);
-    let info = t('ex.info', { dur: fmt(outDuration()), size: fmtSize(blob.size), secs });
+    let info = t('ex.info', { dur: fmt(outDuration() + markTail()), size: fmtSize(blob.size), secs });
     if (!audioCodec) info += t('ex.nosound');
     else if (audioCodec !== 'aac') info += t('ex.opus');
     if (secs > outDuration() * 0.5) info += t('ex.prof', { n: prof.n, a: Math.round(prof.wait / 1000), b: Math.round(prof.draw / 1000), c: Math.round(prof.enc / 1000), fps: prof.fps, size: S.width + '×' + S.height }); // баяу жиналса, уақыт қайда кеткені көрінеді (уақытша: телефондағы жылдамдықты білу үшін)
@@ -216,9 +217,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           if (pw > 1.001 || ph > 1.001) sample.draw(g, px * size.w, py * size.h, pw * size.w, ph * size.h);
           else sample.drawWithFit(g, { fit: 'contain' });
           if (lookPass) lookPass(g, cv, run.tl + (from - run.in));
-          if (S.pics.length) { await vidFrames(run.tl + (from - run.in)); drawPics(g, size.w, size.h, run.tl + (from - run.in), true); }
-          drawShade(g, size.w, size.h, shadeAt(run.tl + (from - run.in)));
-          if (texts.length) drawTexts(g, size.w, size.h, texts, run.tl + (from - run.in));
+          await paintLayers(g, size.w, size.h, run.tl + (from - run.in), texts);
           sample.close();
           const t2 = performance.now();
           await videoSource.add(lead + outTs / speed, slim ? 1 / cap : dur / speed);
@@ -228,10 +227,11 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           if (now - lastUi > 150) { lastUi = now; onProgress(Math.min(0.99, outTs / total)); }
         }
       }
+      await paintEnd(g, size.w, size.h, (a, b) => videoSource.add(a, b), lead + outEnd / speed, cap); // trimo белгісі қосулы болса, соңғы кадр
       videoSource.close();
     })();
 
-    const audioJob = audioSource ? writeAudio(runs, tracks, audioSource, sr, ch, signal, speed, lead) : Promise.resolve();
+    const audioJob = audioSource ? writeAudio(runs, tracks, audioSource, sr, ch, signal, speed, lead, markTail()) : Promise.resolve();
 
     const results = await Promise.allSettled([videoJob, audioJob]);
     const bad = results.find((r) => r.status === 'rejected');
