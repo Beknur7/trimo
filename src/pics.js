@@ -3,6 +3,7 @@ import { t } from '../i18n.js';
 import { S, T, toast } from './core.js';
 import { cutPerson, loadCutout } from './cutout.js';
 import { keepVid, readVids, vidSource } from './vidpics.js';
+import { keyed } from '../keys.js';
 
 // ---------- Фото ----------
 // Фото: { id, key, name, start, end (таймлайн уақыты), x, y (ортасы, кадрдың үлесімен), w (ені, кадр енінің үлесімен), shape, cut (фонсыз) }.
@@ -76,7 +77,9 @@ export function copyPic() {
   if (!p) return;
   const d = p.end - p.start;
   const start = p.end + d <= S.duration ? p.end : p.start;
-  showPic({ ...p, id: S.nextId++, start, end: start + d, x: Math.min(0.9, p.x + (start === p.start ? 0.06 : 0)) });
+  const copy = { ...p, id: S.nextId++, start, end: start + d, x: Math.min(0.9, p.x + (start === p.start ? 0.06 : 0)) };
+  if (p.keys) copy.keys = p.keys.map((k) => ({ ...k, x: k.x + copy.x - p.x }));
+  showPic(copy);
 }
 
 // Пішінді кезекпен ауыстырады: тікбұрыш → дөңгелек бұрыш → шеңбер.
@@ -130,7 +133,8 @@ export const prepCuts = () => Promise.all(S.pics.filter((p) => p.cut).map((p) =>
 // exporting: сақтау кезінде қабат видеосының кадры алдын ала дайындалған (readVids).
 export function drawPics(g, W, H, time, exporting) {
   const boxes = [];
-  for (const p of S.pics) {
+  for (const raw of S.pics) {
+    const p = keyed(raw, time); // кілт кадры болса сол сәттегі орны мен өлшемі
     const m = media.get(p.key);
     if (!m || time < p.start || time >= p.end) continue;
     const w = p.w * W, h = w / m.ar;

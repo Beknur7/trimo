@@ -576,3 +576,11 @@ label.blk { cursor: pointer; }
 .pip span { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, .62); font-size: 13px; white-space: nowrap; pointer-events: none; }
 .pip i { display: none; position: absolute; width: 54px; height: 54px; margin: -72px 0 0 -27px; border-radius: 50%; border: 3px solid #fff; background: var(--c, #fff); box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 4px 14px rgba(0, 0, 0, .5); pointer-events: none; }
 .pip i::after { content: ""; position: absolute; left: 20px; top: 65px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }
+
+/* Кілт кадр батырмасы (keyui.js): ештеңе таңдалмаса күңгірт, кілттің үстінде тұрса қызғылт ромб пен минус */
+.key[data-state="off"] { opacity: .45; }
+.key[data-state="add"] { color: var(--ink); }
+.key[data-state="on"] { color: var(--accent); }
+.key[data-state="on"] .k-d { fill: currentColor; }
+.key[data-state="on"] .k-v { display: none; }
+.key[data-state="on"] .k-h { stroke: #fff; }

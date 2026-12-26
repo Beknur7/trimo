@@ -8,6 +8,7 @@ import { clamp, dropSel, fillStyle, openTool, openWrite, refreshUi, selectText, 
 import { drawShade, shadeAt } from './shade.js';
 import { drawLook } from './look.js';
 import { drawSafe } from './safe.js';
+import { primeKeys, syncKeys } from './keyui.js';
 import { drawMark, markHit, openMark } from './mark.js';
 import { drawCover } from './cover.js';
 import { allItems } from './subtitles.js';
@@ -36,6 +37,7 @@ function selBox() {
 }
 
 export function drawOverlay() {
+  syncKeys();
   const st = $('stage');
   const w = st.clientWidth, h = st.clientHeight;
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -130,10 +132,12 @@ ov.addEventListener('pointerdown', (e) => {
   const hit = [...ovBoxes].reverse().find((b) => p.x >= b.x - slack && p.x <= b.x + b.w + slack && p.y >= b.y - slack && p.y <= b.y + b.h + slack);
   const isSub = hit && typeof hit.id === 'string';
   const item = isSub ? S.subs.style : hit && S.texts.find((x) => x.id === hit.id);
+  if (item && !isSub) primeKeys(item); // кілті бар мәтін көрініп тұрған жерінен сүйретілсін
   if (!item) {
     // Мәтінге тимесе, астындағы фотоны іздейміз.
     const pb = [...picBoxes].reverse().find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
     const pic = pb && S.pics.find((x) => x.id === pb.pid);
+    if (pic) primeKeys(pic);
     // Бос жер басылды: trimo белгісінің үсті болса оның парағы ашылады, әйтпесе ойнату-тоқтату.
     if (!pic) { if (markHit(p.x, p.y, S.width, S.height)) { v.pause(); openMark(); } else tapDown = true; return; }
     v.pause();

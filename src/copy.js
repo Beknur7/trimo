@@ -12,6 +12,7 @@ export function copyText() {
   if (!it) return;
   v.pause();
   const item = { ...it, id: S.nextId++, y: clamp(it.y + (it.y > 0.78 ? -0.1 : 0.1), 0.08, 0.92) };
+  if (it.keys) item.keys = it.keys.map((k) => ({ ...k, y: k.y + item.y - it.y })); // кілттері бірге көшеді
   S.texts.push(item);
   S.sel = item.id;
   S.sheet = null;

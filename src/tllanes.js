@@ -80,6 +80,19 @@ export function drawLanes({ t2x, x0, x1, w, C, rr }) {
       ctx.fillStyle = on ? C.ink : C[ink + '-ink'];
       ctx.fillText(label(k, it), Math.max(a, 0) + 7, y + bh / 2 + 0.5);
       ctx.restore();
+      // Кілт кадрлары: жолақтың үстіндегі ақ ромбтар.
+      for (const kf of it.keys || []) {
+        const kx = t2x(it.start + kf.t), ky = y + bh / 2;
+        if (kx < a - 1 || kx > a + bw + 1) continue;
+        ctx.beginPath();
+        ctx.moveTo(kx, ky - 5); ctx.lineTo(kx + 5, ky); ctx.lineTo(kx, ky + 5); ctx.lineTo(kx - 5, ky);
+        ctx.closePath();
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(0,0,0,.6)';
+        ctx.stroke();
+      }
     }
   }
 }

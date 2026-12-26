@@ -5,6 +5,7 @@ import { animOf } from './textanim.js';
 import { cssFont } from './textfonts.js';
 
 export { cssFont, family, FONT_GROUPS, FONTS, loadFont, loadGroup } from './textfonts.js';
+import { keyed } from './keys.js';
 
 export const COLORS = ['#FFFFFF', '#111111', '#FFD400', '#F0553A', '#B7F34A', '#4CC3FF', '#FF5FA2'];
 export const STYLES = [
@@ -162,7 +163,7 @@ export function drawTexts(g, W, H, texts, t, still) {
   const boxes = [];
   for (const item of texts) {
     if (t < item.start || t >= item.end) continue;
-    boxes.push({ id: item.id, ...drawText(g, W, H, item, item.id === still ? null : animOf(item, t)) });
+    boxes.push({ id: item.id, ...drawText(g, W, H, keyed(item, t), item.id === still ? null : animOf(item, t)) }); // кілт кадры болса сол сәттегі орны мен өлшемі
   }
   return boxes;
 }
