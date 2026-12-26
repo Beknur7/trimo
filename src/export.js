@@ -5,7 +5,7 @@ import { drawTexts, loadFont } from '../text.js';
 import {
   ALL_FORMATS, AudioSampleSource, BlobSource, BufferTarget, canEncodeVideo,
   CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output,
-  QUALITY_HIGH, VideoSampleSink,
+  QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, VideoSampleSink,
 } from '../vendor/mediabunny.min.js';
 import { $, activeCuts, fail, fmt, fmtSize, outDuration, S, show } from './core.js';
 import { fillRes, outSize, placeOf, sizes } from './frame.js';
@@ -17,9 +17,9 @@ import { makeLookPass } from './look.js';
 import { makeSink } from './sink.js';
 import { loadCutout } from './cutout.js';
 import { stabAll } from './stab.js';
-import { drawPics, prepCuts } from './pics.js';
+import { drawPics, prepCuts, vidFrames } from './pics.js';
 import { setBar, UserError } from './open.js';
-import { drawShade } from './shade.js';
+import { drawShade, shadeAt } from './shade.js';
 import { v } from './play.js';
 import { subItems } from './subtitles.js';
 
@@ -142,7 +142,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
   try {
     const last = runs[runs.length - 1];
     const total = last.o + last.end - last.in;
-    const speed = S.speed, thin = speed >= 1.9;
+    const speed = S.speed, thin = speed >= 1.9, cap = S.fps || 30; // cap: кадр жиілігінің шегі («Формат пен сапа» парағы)
     // Дыбыстың пішіні бірінші видеодан алынады, қалғандары соған келтіріледі.
     // Музыка не эффект қосылса, дыбыс стерео жазылады: видеоның өзі моно болса да, музыка тарылмайды.
     const sr = S.srcs[0].sampleRate, ch = S.sound.tracks.length ? 2 : S.srcs[0].channels;
@@ -151,7 +151,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
     const g = cv.getContext('2d', { alpha: false });
     if (S.fx.stab) await stabAll();
     if (S.fmt === 'tall') await trackAll().catch(() => {}); // адам табылмаса, кадр ортасынан алынады
-    if (S.fx.bg) await loadCutout();
+    if (S.fx.bg || S.bands.some((b) => b.kind === 'bg')) await loadCutout();
     await prepCuts();
     const lookPass = makeLookPass(size.w, size.h); // фильтр, эффект, өту не маска қойылса, әр кадр шейдерден өтеді
 
@@ -160,7 +160,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
       vCodec = await getFirstEncodableVideoCodec(output.format.getSupportedVideoCodecs(), { width: size.w, height: size.h });
       if (!vCodec) throw new UserError(t('ex.err.size'));
     }
-    const videoSource = new CanvasSource(cv, { codec: vCodec, quality: QUALITY_HIGH, keyFrameInterval: 2 });
+    const videoSource = new CanvasSource(cv, { codec: vCodec, quality: { low: QUALITY_MEDIUM, max: QUALITY_VERY_HIGH }[S.br] || QUALITY_HIGH, keyFrameInterval: 2 });
     output.addVideoTrack(videoSource);
 
     let audioSource = null;
@@ -191,7 +191,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
       for (const grp of groups) {
         const { vt } = await tracks(grp[0].src);
         prof.fps = Math.round((await vt.computePacketStats(60)).averagePacketRate);
-        const slim = thin || prof.fps > 33; // 30 кадр/с-тен жиі түсірілген видео 30-ға түсіріледі (CapCut-тағыдай): кодтау екі есе аз
+        const slim = thin || prof.fps > cap + 3; // шектен жиі түсірілген видео шекке түсіріледі (әдетте 30, CapCut-тағыдай): кодтау аз
         const sink = new VideoSampleSink(vt);
         let si = 0;
         for await (const sample of sink.samples(grp[0].in, grp[grp.length - 1].end)) {
@@ -207,21 +207,21 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
           const outTs = Math.max(outEnd, run.o + (from - run.in));
           const dur = Math.min(te, run.end) - from - (outTs - (run.o + from - run.in));
           if (te <= run.in + 1e-4 || dur < 1e-3) { sample.close(); continue; }
-          // Тездетілген видеода кадр жиілігі 30-дан аспасын: ерте келген кадр салынбайды.
-          if (slim && outTs / speed < due - 0.004) { sample.close(); outEnd = outTs + dur; continue; }
-          due = outTs / speed + 1 / 30;
+          // Кадр жиілігі шектен аспасын: ерте келген кадр салынбайды.
+          if (slim && outTs / speed < due - 0.5 / ((prof.fps || 30) * speed)) { sample.close(); outEnd = outTs + dur; continue; }
+          due = Math.max(due, outTs / speed - 0.5 / cap) + 1 / cap; // тор бойынша: 60-тан 24 жасағанда да орташа жиілік дәл шығады
           g.fillStyle = '#000';
           g.fillRect(0, 0, size.w, size.h);
           const [px, py, pw, ph] = placeOf(run.src, from);
           if (pw > 1.001 || ph > 1.001) sample.draw(g, px * size.w, py * size.h, pw * size.w, ph * size.h);
           else sample.drawWithFit(g, { fit: 'contain' });
           if (lookPass) lookPass(g, cv, run.tl + (from - run.in));
-          if (S.pics.length) drawPics(g, size.w, size.h, run.tl + (from - run.in));
-          drawShade(g, size.w, size.h);
+          if (S.pics.length) { await vidFrames(run.tl + (from - run.in)); drawPics(g, size.w, size.h, run.tl + (from - run.in), true); }
+          drawShade(g, size.w, size.h, shadeAt(run.tl + (from - run.in)));
           if (texts.length) drawTexts(g, size.w, size.h, texts, run.tl + (from - run.in));
           sample.close();
           const t2 = performance.now();
-          await videoSource.add(lead + outTs / speed, slim ? 1 / 30 : dur / speed);
+          await videoSource.add(lead + outTs / speed, slim ? 1 / cap : dur / speed);
           outEnd = outTs + dur;
           const now = performance.now();
           prof.wait += t1 - mark; prof.draw += t2 - t1; prof.enc += now - t2; prof.n++; mark = now;

@@ -55,7 +55,16 @@ export async function loadFileSound(file) {
   const buf = await decode(await file.arrayBuffer());
   const key = 'u' + (++userN);
   keep(key, buf);
+  files[key] = file;
   return key;
+}
+// Телефоннан ашылған дыбыстардың файлдары: жобамен бірге сақталады (projects.js), сосын сол кілтімен орнына келеді.
+const files = {};
+export const userFile = (key) => files[key] || null;
+export async function restoreFileSound(key, file) {
+  keep(key, await decode(await file.arrayBuffer()));
+  files[key] = file;
+  userN = Math.max(userN, Number(key.slice(1)) || 0);
 }
 
 // ---------- Дыбыс жолдары ----------

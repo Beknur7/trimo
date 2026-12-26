@@ -20,7 +20,7 @@ function takeSnap() {
     key: JSON.stringify({
       segs: S.segs.map((g) => [g.src, g.in, g.out]),
       layer: S.layer, marks: S.marks, pauses: S.pauses, retakes: S.retakes, useRetakes: S.useRetakes, strength: S.strength,
-      texts: S.texts, subs: { lines, words, edited, timed, style }, shade: S.shade, look: S.look, sound: S.sound, pics: S.pics, fx: S.fx, speed: S.speed, fmt: S.fmt,
+      texts: S.texts, subs: { lines, words, edited, timed, style }, shade: S.shade, look: S.look, sound: S.sound, pics: S.pics, bands: S.bands, fx: S.fx, speed: S.speed, fmt: S.fmt, pack: S.pack,
     }),
     sel: S.sel, subSel: S.subSel,
   };
@@ -46,6 +46,7 @@ export function commit() {
   if (hist.list.length > 80) hist.list.shift();
   hist.at = hist.list.length - 1;
   histUi();
+  watcher?.();
 }
 
 function applySnap(snap) {
@@ -67,6 +68,9 @@ function applySnap(snap) {
   S.sound = d.sound;
   S.pics = d.pics;
   S.fx = d.fx;
+  S.bands = d.bands || [];
+  S.pack = d.pack || null;
+  if (S.tab === 'band' && !S.bands.some((b) => b.id === S.bandSel)) S.tab = null;
   S.speed = d.speed;
   S.fmt = d.fmt || null;
   applyFmt();
@@ -92,6 +96,20 @@ export function stepHist(dir) {
   hist.at = to;
   applySnap(hist.list[to]);
   histUi();
+  watcher?.();
+}
+
+// ---------- Жобаны сақтау (projects.js) ----------
+
+let watcher = null; // күй өзгерген сайын шақырылады
+export const onCommit = (fn) => { watcher = fn; };
+export const snapKey = () => takeSnap().key;
+// Сақталған күйді орнына қояды. map: сақталған кездегі видео нөмірі → қазір ашылғандағы нөмірі.
+export function loadSnap(key, map) {
+  const d = JSON.parse(key);
+  d.segs = d.segs.filter((g) => map[g[0]]).map(([src, a, b]) => [map[src], a, b]);
+  applySnap({ key: JSON.stringify(d), sel: null, subSel: null });
+  histReset();
 }
 
 // Өзгеріс тынған соң тарихқа жазады.

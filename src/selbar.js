@@ -1,5 +1,6 @@
 // Таймлайндағы ақ жақтау: таңдалған мәтінді, субтитр жолын, фотоны не дыбыс жолын жылжыту, шетінен тартып ұзарту.
-import { $, lanes, PPS, S, TEXT_ROWS, textRows, TL, Y_LANE } from './core.js';
+import { selBand } from './bands.js';
+import { $, laneList, PPS, S, tabLane, TEXT_ROWS, textRows, TL } from './core.js';
 import { selPic } from './pics.js';
 import { v } from './play.js';
 import { selTrack } from './sound.js';
@@ -16,14 +17,15 @@ export function selItem() {
   if (S.tab === 'sub') return S.subs.lines.find((l) => l.id === S.subSel) || null;
   if (S.tab === 'track') return selTrack();
   if (S.tab === 'pic') return selPic();
+  if (S.tab === 'band') return selBand();
   return null;
 }
 
-// Мәтіннің өз қатарындағы көршілері: одан әрі жылжымайды, сондықтан мәтіндер бірінің үстіне шықпайды.
+// Мәтіннің өз қатарындағы (қабат жолағының өз түріндегі) көршілері: одан әрі жылжымайды, сондықтан бірінің үстіне бірі шықпайды.
 function rowGap(it) {
   let lo = 0, hi = S.duration;
-  for (const k of S.texts) {
-    if (k === it || k.row !== it.row) continue;
+  for (const k of (S.tab === 'band' ? S.bands : S.texts)) {
+    if (k === it || k.row !== it.row || k.kind !== it.kind) continue;
     if (k.end <= it.start + 1e-6) lo = Math.max(lo, k.end);
     else if (k.start >= it.end - 1e-6) hi = Math.min(hi, k.start);
   }
@@ -37,7 +39,9 @@ export function placeSel() {
   selEl.style.left = (padW + it.start * PPS) + 'px';
   selEl.style.width = Math.max(8, (it.end - it.start) * PPS) + 'px';
   const row = S.tab === 'text' ? textRows().of[it.id] : 0; // мәтіннің өз қатары
-  selEl.style.top = (Y_LANE + (lanes().indexOf(S.tab) + row) * TL.lane) + 'px'; // құралдың аты мен жолақтың аты бірдей
+  const kind = tabLane();
+  const ln = laneList().find((x) => x.kind === kind && x.row === row);
+  selEl.style.top = (ln ? ln.y : 0) + 'px';
 }
 
 selEl.addEventListener('pointerdown', (e) => {
@@ -52,7 +56,7 @@ selEl.addEventListener('pointerdown', (e) => {
     if (i > 0) lo = Math.min(it.start, L[i - 1].end);
     if (i < L.length - 1) hi = Math.max(it.end, L[i + 1].start);
   }
-  if (S.tab === 'text') [lo, hi] = rowGap(it);
+  if (S.tab === 'text' || S.tab === 'band') [lo, hi] = rowGap(it);
   selDrag = { it, mode: e.target.dataset.h || 'm', x: e.clientX, y: e.clientY, row: it.row, s: it.start, e: it.end, lo, hi, track: S.tab === 'track', off: it.off };
   try { selEl.setPointerCapture(e.pointerId); } catch { /* міндетті емес */ }
 });

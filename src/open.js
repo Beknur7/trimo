@@ -68,6 +68,38 @@ export async function openFile(file) {
   }
 }
 
+// Сақталған жобаны ашады (projects.js): видеоларын қайта оқиды, сосын apply(map) монтаждың күйін орнына қояды.
+// files: [{ id (сақталған кездегі нөмірі), blob }]. map: сол нөмір → жаңа нөмір.
+export async function openSaved(files, apply) {
+  $('home-err').hidden = true;
+  show('busy');
+  setBar('busy', 0);
+  try {
+    const map = {}, srcs = [];
+    for (let i = 0; i < files.length; i++) {
+      const src = await readSource(files[i].blob, (p) => setBar('busy', (i + p) / files.length));
+      map[files[i].id] = src.id;
+      srcs.push(src);
+    }
+    for (const old of S.srcs) URL.revokeObjectURL(old.url);
+    S.name = srcs[0].name;
+    S.width = srcs[0].width;
+    S.height = srcs[0].height;
+    S.canDecodeVideo = srcs.every((x) => x.canDecode);
+    newProject(srcs[0]);
+    for (const src of srcs.slice(1)) addSource(src);
+    startEditor();
+    await apply(map);
+    buildThumbs();
+    return true;
+  } catch (e) {
+    console.error(e);
+    show('home');
+    fail($('home-err'), e instanceof UserError ? e.message : t('err.open'));
+    return false;
+  }
+}
+
 // Редактор ашық тұрғанда тағы бір видео қосады: таймлайнның соңына жалғанады.
 export async function addFile(file) {
   if (!file) return;

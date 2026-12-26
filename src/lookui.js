@@ -1,8 +1,10 @@
 // Фильтр парағы: пресеттер, фильтрлер, қолмен баптау (жарық, контраст, қанықтық, жылулық, көмескі, виньетка) және ретушь.
-import { $, S } from './core.js';
+import { cur, put } from './bands.js';
+import { $ } from './core.js';
 import { makeGrader } from './grade.js';
 import { ADJ, lookParams, LOOKS } from './look.js';
 import { v } from './play.js';
+import { refreshUi } from './tools.js';
 
 // ---------- Фильтр парағы ----------
 
@@ -38,6 +40,7 @@ function paintThumbs() {
 const sign = (n) => (n > 0 ? '+' + n : String(n));
 
 export function fillLook() {
+  const lk = cur('look');
   for (const b of $('lk-tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   const isAdj = tab === 'adj' || tab === 'ret';
   const mine = (a) => (a.tab || 'adj') === tab; // баптау мен ретушьтің ползунктары бір жерде, қойындысы бөлек
@@ -46,26 +49,26 @@ export function fillLook() {
   $('lk-adjs').hidden = !isAdj;
   for (const b of $('lk-list').children) {
     b.hidden = !!b.dataset.tab && b.dataset.tab !== tab;
-    b.setAttribute('aria-pressed', String((b.dataset.key || null) === S.look.key));
+    b.setAttribute('aria-pressed', String((b.dataset.key || null) === lk.key));
   }
-  $('lk-amount').value = Math.round(S.look.amount * 100);
-  $('lk-amount').disabled = !S.look.key;
-  $('lk-amount-row').classList.toggle('is-off', !S.look.key);
+  $('lk-amount').value = Math.round(lk.amount * 100);
+  $('lk-amount').disabled = !lk.key;
+  $('lk-amount-row').classList.toggle('is-off', !lk.key);
   for (const b of $('lk-adj').children) {
     b.setAttribute('aria-pressed', String(b.dataset.key === adjKey));
     b.hidden = !mine(ADJ.find((x) => x.key === b.dataset.key));
-    b.querySelector('i').textContent = sign(S.look.adj[b.dataset.key] || 0);
+    b.querySelector('i').textContent = sign(lk.adj[b.dataset.key] || 0);
   }
   const a = ADJ.find((x) => x.key === adjKey);
   $('lk-val').min = a.min;
-  $('lk-val').value = S.look.adj[adjKey] || 0;
-  $('lk-reset').disabled = !ADJ.some((x) => mine(x) && S.look.adj[x.key]);
+  $('lk-val').value = lk.adj[adjKey] || 0;
+  $('lk-reset').disabled = !ADJ.some((x) => mine(x) && lk.adj[x.key]);
 }
 
 // Парақ ашылғанда: таңдалған түрдің қойындысы ашылады, үлгілер қазіргі кадрдан жаңарады.
 export function openLook() {
-  const cur = LOOKS.find((x) => x.key === S.look.key);
-  if (cur) tab = cur.tab;
+  const now = LOOKS.find((x) => x.key === cur('look').key);
+  if (now) tab = now.tab;
   paintThumbs();
 }
 
@@ -80,8 +83,8 @@ export function buildLookUi() {
     s.dataset.i18n = look ? 'look.' + look.key : 'lk.none';
     b.appendChild(s);
     b.addEventListener('click', () => {
-      S.look = { ...S.look, key: look ? look.key : null };
-      fillLook();
+      put('look', { key: look ? look.key : null });
+      refreshUi();
     });
     $('lk-list').appendChild(b);
   }
@@ -95,16 +98,16 @@ export function buildLookUi() {
     b.addEventListener('click', () => { adjKey = a.key; fillLook(); });
     $('lk-adj').appendChild(b);
   }
-  $('lk-amount').addEventListener('input', (e) => { S.look.amount = Number(e.target.value) / 100; });
+  $('lk-amount').addEventListener('input', (e) => { put('look', { amount: Number(e.target.value) / 100 }); });
   $('lk-val').addEventListener('input', (e) => {
-    S.look.adj = { ...S.look.adj, [adjKey]: Number(e.target.value) };
-    fillLook();
+    put('look', { adj: { ...cur('look').adj, [adjKey]: Number(e.target.value) } });
+    refreshUi();
   });
   $('lk-reset').addEventListener('click', () => {
     // Тек ашық тұрған қойындының мәндері тазарады.
-    const adj = { ...S.look.adj };
+    const adj = { ...cur('look').adj };
     for (const a of ADJ) if ((a.tab || 'adj') === tab) adj[a.key] = 0;
-    S.look = { ...S.look, adj };
-    fillLook();
+    put('look', { adj });
+    refreshUi();
   });
 }

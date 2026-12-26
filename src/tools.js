@@ -4,7 +4,7 @@ import {
   COLORS, family, FONTS, loadFont, loadGroup, LOOK_RESET, SIZE_MAX, SIZE_MIN, STYLES, TEMPLATES,
 } from '../text.js';
 import { makeLines } from '../subs.js';
-import { $, outDuration, S, T } from './core.js';
+import { $, outDuration, S, T, tabLane } from './core.js';
 import { buildFontUi, fillFonts, openFontGroup } from './fontpick.js';
 import { v } from './play.js';
 import { neighbour, placeClip } from './pieces.js';
@@ -18,7 +18,9 @@ import { fillCover } from './cover.js';
 import { fillFx } from './fxui.js';
 import { fillLook } from './lookui.js';
 import { fillShade } from './shade.js';
+import { fillPack } from './packui.js';
 import { fillSubPanel } from './subtitles.js';
+import { fillTextFx } from './textui.js';
 
 // ---------- Құралдар ----------
 
@@ -33,26 +35,28 @@ export function styleTarget() { return S.tab === 'sub' ? (S.subs.lines.length ? 
 export function refreshUi() {
   if (S.sheet === 'style' && !styleTarget()) S.sheet = null;
   if (S.sheet === 'write' && !selItem()) S.sheet = null;
-  if ((S.tab === 'track' || S.tab === 'pic') && !selItem()) { S.tab = null; S.sheet = null; }
+  if ((S.tab === 'track' || S.tab === 'pic' || S.tab === 'band') && !selItem()) { S.tab = null; S.sheet = null; }
+  T.lane = tabLane() || T.lane; // жолақ көп болғанда соңғы ұсталған түр ашық тұрады
   $('dock').hidden = !!S.tab;
   $('p-cut').hidden = S.tab !== 'cut';
   $('p-clip').hidden = S.tab !== 'clip';
+  $('p-gap').hidden = S.tab !== 'gap';
   $('tl-add').hidden = S.tab === 'clip'; // бөлік таңдалғанда оң жақ тұтқаны жаппасын
   $('p-text').hidden = S.tab !== 'text' && S.tab !== 'sub';
   $('p-layer').hidden = S.tab !== 'layer';
   $('p-sound').hidden = S.tab !== 'sound';
   $('p-track').hidden = S.tab !== 'track';
   $('p-pic').hidden = S.tab !== 'pic';
-  if (S.tab === 'pic') $('pc-cut').setAttribute('aria-pressed', String(!!selPic()?.cut));
+  $('p-band').hidden = S.tab !== 'band';
+  if (S.tab === 'pic') { $('pc-cut').setAttribute('aria-pressed', String(!!selPic()?.cut)); $('pc-cut').disabled = !!selPic()?.vid; }
   // Парақтар: ашық тұрғаны ғана толтырылады.
-  const sheets = { snd: fillSounds, fx: fillFx, mix: fillMix, vol: fillVol, shade: fillShade, bg: fillBg, look: fillLook, out: fillOut, cover: fillCover };
+  const sheets = { snd: fillSounds, fx: fillFx, mix: fillMix, vol: fillVol, shade: fillShade, bg: fillBg, look: fillLook, out: fillOut, cover: fillCover, pack: fillPack };
   for (const k in sheets) {
     $('sh-' + k).hidden = S.sheet !== k;
     if (S.sheet === k) sheets[k]();
   }
   if (S.sheet !== 'snd') stopDemo();
-  $('sh-style').hidden = S.sheet !== 'style';
-  $('sh-write').hidden = S.sheet !== 'write';
+  for (const k of ['style', 'write']) $('sh-' + k).hidden = S.sheet !== k;
   fillSubPanel();
   if (S.tab === 'clip' && S.piece) {
     $('cl-del').disabled = outDuration() * S.speed - (S.piece.end - S.piece.start) < 0.1; // соңғы қалған бөлікті өшіртпейміз
@@ -85,10 +89,11 @@ export function closeTool() {
 
 // Таңдалған нәрсе (бөлік, мәтін, субтитр жолы, дыбыс жолы) тұрса, таңдауды алып, құралдар тізіміне қайтады.
 export function dropSel() {
-  if (S.tab !== 'clip' && !selItem()) return false;
+  if (S.tab !== 'clip' && S.tab !== 'gap' && !selItem()) return false;
   S.sel = null;
   S.trackSel = null;
   S.picSel = null;
+  S.bandSel = null;
   closeTool();
   return true;
 }
@@ -106,7 +111,7 @@ export function addText() {
   const end = Math.min(S.duration, start + 3);
   const busy = S.texts.filter((x) => x.start < end && x.end > start).length;
   const look = prev
-    ? { font: prev.font, size: prev.size, color: prev.color, style: prev.style, upper: prev.upper, track: prev.track, edge: prev.edge, bg: prev.bg, tpl: prev.tpl }
+    ? { font: prev.font, size: prev.size, color: prev.color, style: prev.style, upper: prev.upper, track: prev.track, edge: prev.edge, bg: prev.bg, tpl: prev.tpl, ow: prev.ow, oc: prev.oc, gw: prev.gw, gc: prev.gc, op: prev.op }
     : { font: 'montserrat', size: 0.085, color: '#FFFFFF', style: 'shadow', ...LOOK_RESET, tpl: null };
   const item = { id: S.nextId++, text: t('tx.new'), ...look, x: 0.5, y: clamp(0.3 + busy * 0.12, 0.12, 0.88), start, end };
   S.texts.push(item);
@@ -185,7 +190,7 @@ export function applyTpl(it, tp) {
   if (S.subs.words && !S.subs.edited) setLines(tp.lines);
 }
 
-function setLines(opts) {
+export function setLines(opts) {
   S.subs.lines = makeLines(S.subs.words, opts).map((l) => ({ ...l, id: S.nextId++ }));
   S.subSel = null;
   fillSubPanel();
@@ -202,6 +207,7 @@ export function fillStyle() {
   for (const b of $('st-styles').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.style));
   for (const b of $('st-colors').children) b.setAttribute('aria-pressed', String(b.dataset.key === it.color));
   $('st-size').value = String(Math.round(((it.size - SIZE_MIN) / (SIZE_MAX - SIZE_MIN)) * 100));
+  fillTextFx(it);
 }
 
 export function openStyle() {
@@ -215,7 +221,7 @@ export function openStyle() {
   refreshUi();
 }
 
-// Жазу парағы: мәтінді не субтитр жолын түзету.
+// Жазу парағы: субтитр жолын түзету. Мәтінде бөлек жазу парағы жоқ: жазу өрісі түр парағының үстінде тұрады (CapCut-тағыдай).
 export function fillWrite() {
   const it = selItem();
   if (!it) return;
@@ -229,17 +235,15 @@ export function fillWrite() {
 export function openWrite(selectAll) {
   if (!selItem()) return;
   v.pause();
+  if (S.tab === 'text') {
+    openStyle();
+    $('st-input').focus();
+    if (selectAll === true) $('st-input').select();
+    return;
+  }
   S.sheet = 'write';
   refreshUi();
   const input = $('wr-input');
   input.focus();
   if (selectAll === true) input.select();
-}
-
-// Пернетақта шыққанда жазу парағы оның артында қалмасын.
-export function liftSheet() {
-  const vv = window.visualViewport;
-  if (!vv) return;
-  const hid = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-  $('sh-write').style.transform = hid > 40 ? `translateY(${-Math.round(hid)}px)` : '';
 }

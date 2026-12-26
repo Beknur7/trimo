@@ -1,5 +1,6 @@
-// Эффект, видеолар арасындағы өту және маска. Күйі S.fx. Бәрі grade.js шейдерінің параметріне айналады,
+// Эффект, видеолар арасындағы өту және маска. Эффект, маска мен фон таймлайндағы жолақтан алынады (bands.js); өту мен тұрақтандыру S.fx-те. Бәрі grade.js шейдерінің параметріне айналады,
 // сондықтан алдын ала көру мен сақталған видео бірдей шығады.
+import { bandAt, hasBand } from './bands.js';
 import { locate } from './clips.js';
 import { outTime, S } from './core.js';
 import { placeOf } from './frame.js';
@@ -16,9 +17,10 @@ export const BGS = { blur: null, black: [0, 0, 0], white: [1, 1, 1], green: [0, 
 // bg: фон түрі (BGS кілті), bgpow: бұлдыр күші (0..1); stab: стабилизация ('on'), spow: оның күші (0..1).
 export const fxOff = () => ({ key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8, bg: null, bgpow: 0.6, stab: null, spow: 0.6 });
 
-// Түйіскен жерлер (таймлайн уақыты): екі видеоның арасы не бөлік алынып тасталған жер.
-export const joins = () => S.segs.slice(1).map((g) => g.t0);
-export const fxOn = () => !!(S.fx.key || S.fx.mask || S.fx.bg || S.fx.stab || (S.fx.trans && S.segs.length > 1));
+// Түйіскен жерлер (таймлайн уақыты): екі видеоның арасы не орны ауысқан бөліктің шеті. Бір видеодан пауза алынып тасталған жер
+// (кейінгі бөлік сол видеоның әрі қарайғы жері) түйіс емес: онда жай секіріс болады, әйтпесе әр алынған паузада өту шығар еді.
+export const joins = () => S.segs.slice(1).filter((g, i) => g.src !== S.segs[i].src || g.in < S.segs[i].out - 1e-3).map((g) => g.t0);
+export const fxOn = () => !!(S.fx.key || S.fx.mask || S.fx.bg || S.fx.stab || (S.fx.trans && joins().length) || hasBand('fx') || hasBand('mask') || hasBand('bg'));
 
 // Бір саннан әрдайым бірдей шығатын «кездейсоқ» мән (0..1): алдын ала көру мен сақтау бірдей дірілдейді.
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
@@ -27,12 +29,12 @@ const top = (p, n, x) => { p[n] = Math.max(p[n] || 0, x); };
 const mul = (p, x) => { p.zoom = (p.zoom || 1) * x; };
 const add = (p, n, x) => { p[n] = (p[n] || 0) + x; };
 
-// a: күші (0..1), tl: таймлайн сәті, part: осы бөліктің қай жерінде тұрмыз (0..1).
+// a: күші (0..1), tl: таймлайн сәті, part: жолақтың қай жерінде тұрмыз (0..1), age: басынан өткен, left: соңына қалған уақыт (дайын видеоның секунды).
 const EF = {
   // Кино: қара жолақ ашылады, кадр баяу жақындайды, шеті қараңғыланады.
-  cinema(p, a, tl) {
-    p.bars = (0.05 + 0.09 * a) * ease(Math.min(1, outTime(tl) / 0.8));
-    mul(p, 1 + 0.06 * a * Math.min(1, tl / Math.max(1, S.duration)));
+  cinema(p, a, tl, part, age, left) {
+    p.bars = (0.05 + 0.09 * a) * ease(Math.max(0, Math.min(1, age / 0.8, left / 0.5)));
+    mul(p, 1 + 0.06 * a * part);
     p.grain = 0.05 * a;
     p.vig = 0.3 * a;
   },
@@ -84,11 +86,14 @@ export function fxParams(tl, shown) {
   const f = S.fx;
   const p = { aspect: S.width / S.height };
   let on = false;
-  if (f.key && EF[f.key]) {
-    const g = S.segs.find((x) => tl < x.t0 + x.out - x.in) || S.segs[S.segs.length - 1];
-    const part = g ? Math.min(1, Math.max(0, (tl - g.t0) / Math.max(0.1, g.out - g.in))) : 0;
+  // Жолақ тұрса, соныкі; әйтпесе бүкіл видеоға қойылғаны (S.fx.key).
+  const eb = bandAt('fx', tl);
+  const key = eb ? eb.key : f.key;
+  if (key && EF[key]) {
+    const a0 = eb ? eb.start : 0, a1 = eb ? eb.end : S.duration;
+    const part = Math.min(1, Math.max(0, (tl - a0) / Math.max(0.1, a1 - a0)));
     p.seed = rnd(Math.floor(tl * 30)) * 50;
-    EF[f.key](p, f.power, tl, part);
+    EF[key](p, eb ? eb.power : f.power, tl, part, outTime(tl) - outTime(a0), eb ? outTime(a1) - outTime(tl) : 9);
     on = true;
   }
   if (f.trans && TR[f.trans]) {
@@ -118,15 +123,19 @@ export function fxParams(tl, shown) {
       stabWarm(at.src);
     }
   }
-  if (f.bg) {
-    p.bgmode = f.bg === 'blur' ? 1 : 2;
-    p.bgcol = BGS[f.bg] || [0, 0, 0];
-    p.bgblur = 0.01 + 0.04 * (f.bgpow ?? 0.6);
+  const gb = bandAt('bg', tl);
+  const bg = gb ? gb.key : f.bg;
+  if (bg) {
+    p.bgmode = bg === 'blur' ? 1 : 2;
+    p.bgcol = BGS[bg] || [0, 0, 0];
+    p.bgblur = 0.01 + 0.04 * ((gb ? gb.pow : f.bgpow) ?? 0.6);
     on = true;
   }
-  if (f.mask) {
-    p.mshape = MASKS.indexOf(f.mask) + 1;
-    p.msize = f.msize;
+  const mb = bandAt('mask', tl);
+  const mask = mb ? mb.key : f.mask;
+  if (mask) {
+    p.mshape = MASKS.indexOf(mask) + 1;
+    p.msize = mb ? mb.size : f.msize;
     on = true;
   }
   return on ? p : null;

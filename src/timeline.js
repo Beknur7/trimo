@@ -1,10 +1,10 @@
-// Таймлайнды салу: сызғыш, видео жолағы (кадрлары thumbs.js-тен), дыбыс толқыны, мәтін, субтитр және дыбыс жолақтары.
-import { t } from '../i18n.js';
+// Таймлайнды салу: сызғыш, видео жолағы (кадрлары thumbs.js-тен), дыбыс толқыны, кесілген жерлер. Астындағы жолақтарды tllanes.js салады.
 import { DB_MIN, HOP } from '../detect.js';
-import { $, canvas, ctx, fmt, lanes, PPS, S, textRows, tl, TL, tlh, tlIn, Y_CLIP, Y_LANE, Y_WAVE } from './core.js';
+import { $, canvas, ctx, fmt, PPS, S, tl, TL, tlh, tlIn, Y_CLIP, Y_WAVE } from './core.js';
 import { segEnd, srcOf } from './clips.js';
 import { placeSel } from './selbar.js';
-import { trackName } from './sound.js';
+import { drawLanes } from './tllanes.js';
+export { laneAdd } from './tllanes.js'; // ескі атауы: сынақтар осы жерден оқиды
 
 // ---------- Таймлайн ----------
 
@@ -13,8 +13,6 @@ const UI_FONT = 'Onest, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, s
 let hatch = null;
 let hatch2 = null;
 export let padW = 0;
-// Бос жолақтағы «+ Мәтін қосу» жазуының экрандағы орны (жолақта бірдеңе болса null).
-export const laneAdd = { text: null, sub: null };
 function stripes(color) {
   const p = document.createElement('canvas');
   p.width = p.height = 8;
@@ -32,7 +30,7 @@ function stripes(color) {
 
 export function readColors() {
   const cs = getComputedStyle(document.documentElement);
-  for (const k of ['bg', 'surface', 'raise', 'stage', 'ink', 'ink2', 'ink3', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink', 'snd', 'snd-ink', 'sfx', 'sfx-ink', 'pic', 'pic-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
+  for (const k of ['bg', 'surface', 'raise', 'stage', 'ink', 'ink2', 'ink3', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink', 'snd', 'snd-ink', 'sfx', 'sfx-ink', 'pic', 'pic-ink', 'fxb', 'fxb-ink', 'lkb', 'lkb-ink', 'shb', 'shb-ink', 'bgb', 'bgb-ink', 'mkb', 'mkb-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
   hatch = stripes(C.accent);
   hatch2 = stripes(C.retake);
 }
@@ -86,68 +84,7 @@ export function draw() {
   }
   ctx.textAlign = 'left';
 
-  // Жолақтар: мәтін (бір уақыттағылары қатар-қатар), субтитр, сосын (бірдеңе қосылса) фото мен дыбыс.
-  ctx.font = '600 12px ' + UI_FONT;
-  const bh = TL.lane - 3;
-  const laneY = (kind) => Y_LANE + lanes().indexOf(kind) * TL.lane + 1;
-  const laneBg = (y, empty) => {
-    ctx.globalAlpha = empty ? 0.75 : 0.4;
-    ctx.fillStyle = empty ? C.raise : C.line;
-    rr(x0, y, x1 - x0, bh, 5);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  };
-  // Бір жолақша: on болса таңдалған түспен, жазуы жолақшадан шықпайды.
-  const bar = (it, y, on, fill, ink, label, gap = 0) => {
-    const a = t2x(it.start), b = t2x(it.end);
-    if (b <= 0 || a >= w) return;
-    const bw = Math.max(8, b - a - gap);
-    ctx.fillStyle = on ? C['accent-soft'] : C[fill];
-    rr(a, y, bw, bh, 5);
-    ctx.fill();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(a + 4, y, Math.max(0, bw - 8), bh);
-    ctx.clip();
-    ctx.fillStyle = on ? C.ink : C[ink];
-    ctx.fillText(label, Math.max(a, 0) + 7, y + bh / 2 + 0.5);
-    ctx.restore();
-  };
-  const rows = textRows();
-  for (const kind of ['text', 'sub']) {
-    const y = laneY(kind);
-    const sub = kind === 'sub';
-    const list = sub ? S.subs.lines : S.texts;
-    for (let r = 0; r < (sub ? 1 : rows.n); r++) laneBg(y + r * TL.lane, !list.length);
-    laneAdd[kind] = null;
-    if (!list.length) {
-      // Бос жолақта не қосылатыны жазылып тұрады, сол жазуды басса қосады.
-      const label = '+  ' + t(sub ? 'tx.auto' : 'tl.text');
-      ctx.fillStyle = C.ink3;
-      ctx.fillText(label, x0 + 11, y + bh / 2 + 0.5);
-      laneAdd[kind] = { x: x0, w: Math.ceil(ctx.measureText(label).width) + 28 };
-      continue;
-    }
-    for (const it of list) {
-      const on = sub ? it.id === S.subSel && S.tab === 'sub' : it.id === S.sel && S.tab === 'text';
-      bar(it, sub ? y : y + rows.of[it.id] * TL.lane, on, sub ? 'sub' : 'bar', sub ? 'sub-ink' : 'bar-ink', it.text.split('\n')[0], sub ? 1.5 : 0);
-    }
-  }
-  if (S.pics.length) {
-    const y = laneY('pic');
-    laneBg(y, false);
-    for (const it of S.pics) bar(it, y, it.id === S.picSel && S.tab === 'pic', 'pic', 'pic-ink', '▣ ' + (it.name || t('pic')));
-  }
-  // Дыбыс жолағы: музыка тұтас жолақ болып, эффектілер оның үстінен шағын белгі болып салынады.
-  if (S.sound.tracks.length) {
-    const y = laneY('track');
-    laneBg(y, false);
-    for (const kind of ['music', 'sfx']) {
-      for (const it of S.sound.tracks) {
-        if (it.kind === kind) bar(it, y, it.id === S.trackSel && S.tab === 'track', kind === 'sfx' ? 'sfx' : 'snd', kind === 'sfx' ? 'sfx-ink' : 'snd-ink', '♪ ' + trackName(it));
-      }
-    }
-  }
+  drawLanes({ t2x, x0, x1, w, C, rr });
 
   // Видео жолағы: үстінде кадрлар, астында дауыс толқыны.
   const clipH = TL.thumb + TL.wave;

@@ -39,6 +39,9 @@ export function startEditor() {
   S.sound = soundOff();
   S.trackSel = null;
   S.fx = fxOff();
+  S.bands = [];
+  S.bandSel = null;
+  S.pack = null;
   S.speed = 1;
   S.pics = [];
   S.picSel = null;
@@ -125,7 +128,11 @@ export function rebuild() {
   S.cuts = cuts.sort((a, b) => a.start - b.start);
   refreshStats();
   // Кесінділер өзгерсе, таңдалған бөліктің шеті де өзгеруі мүмкін.
-  if (S.piece) {
+  if (S.piece && S.tab === 'gap') {
+    S.piece = null; // таңдалған қызыл жер өзгерді: таңдау алынады
+    S.tab = null;
+    refreshUi();
+  } else if (S.piece) {
     S.piece = pieceAt((S.piece.start + S.piece.end) / 2);
     if (!S.piece && S.tab === 'clip') S.tab = null;
     refreshUi();

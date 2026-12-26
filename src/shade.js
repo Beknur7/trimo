@@ -1,6 +1,8 @@
 // Градиент: субтитр анық оқылуы үшін видеоның үстіне түсетін қараңғы (не түсті) қабат.
 import { t } from '../i18n.js';
+import { bandAt, cur, put } from './bands.js';
 import { $, S } from './core.js';
+import { refreshUi } from './tools.js';
 
 // ---------- Градиент ----------
 // kind: 'down' төменнен, 'up' жоғарыдан, 'both' екі жақтан, 'full' тұтас, 'edge' шеттерінен.
@@ -40,6 +42,9 @@ function band(g, W, H, sh, p, top) {
   g.fillStyle = gr;
   g.fillRect(0, top ? 0 : H - h, W, h);
 }
+
+// tl сәтінде тұрған градиент: таймлайндағы жолақ, жоқ болса бүкіл видеоға қойылғаны.
+export const shadeAt = (tl) => bandAt('shade', tl) || S.shade;
 
 // Кадрға градиентті салады. Алдын ала көруде де, сақтауда да осы функция, сондықтан екеуі бірдей шығады.
 export function drawShade(g, W, H, shade = S.shade) {
@@ -88,10 +93,11 @@ function sample(sh) {
 }
 
 export function fillShade() {
-  for (const b of $('sd-list').children) b.setAttribute('aria-pressed', String((b.dataset.key || null) === S.shade.key));
-  $('sd-power').value = Math.round(S.shade.power * 100);
-  $('sd-power').disabled = !S.shade.key;
-  $('sd-range').classList.toggle('is-off', !S.shade.key);
+  const sh = cur('shade');
+  for (const b of $('sd-list').children) b.setAttribute('aria-pressed', String((b.dataset.key || null) === sh.key));
+  $('sd-power').value = Math.round(sh.power * 100);
+  $('sd-power').disabled = !sh.key;
+  $('sd-range').classList.toggle('is-off', !sh.key);
 }
 
 export function buildShadeUi() {
@@ -102,10 +108,10 @@ export function buildShadeUi() {
     b.setAttribute('aria-label', sh ? `${t('shade')} ${i}` : t('sd.none'));
     b.appendChild(sample(sh));
     b.addEventListener('click', () => {
-      S.shade = { key: sh ? sh.key : null, power: S.shade.power };
-      fillShade();
+      put('shade', { key: sh ? sh.key : null });
+      refreshUi();
     });
     $('sd-list').appendChild(b);
   });
-  $('sd-power').addEventListener('input', (e) => { S.shade.power = Number(e.target.value) / 100; });
+  $('sd-power').addEventListener('input', (e) => { put('shade', { power: Number(e.target.value) / 100 }); });
 }

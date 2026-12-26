@@ -1,10 +1,12 @@
 // Бөліктер: бөлу, өшіру, шетінен тарту, таймлайнды басу (таңдалған жолақтың жақтауы selbar.js-те).
-import { $, activeCuts, cutAt, fmtSec, lanes, PPS, S, T, textRows, tl, TL, Y_CLIP, Y_LANE } from './core.js';
+import { $, activeCuts, cutAt, fmtSec, laneList, PPS, S, T, tl, TL, Y_CLIP, Y_LANE } from './core.js';
 import { movePiece } from './clips.js';
 import { justDragged } from './dragpiece.js';
 import { paint, rebuild, resegment } from './editor.js';
+import { gapAt, showGap } from './gap.js';
 import { landing, pushSeek, seek, v } from './play.js';
-import { laneAdd, padW } from './timeline.js';
+import { padW } from './timeline.js';
+import { laneAdd, laneItems } from './tllanes.js';
 import { addText, clamp, dropSel, openTool, refreshUi } from './tools.js';
 
 // ---------- Бөлу: видеоны сызық тұрған жерден бөледі, бөлікті таңдап өшіруге болады ----------
@@ -108,8 +110,9 @@ export let clipDrag = null;
 let clipEndAt = 0;
 
 export function placeClip() {
-  const p = S.tab === 'clip' ? S.piece : null;
+  const p = S.tab === 'clip' || S.tab === 'gap' ? S.piece : null; // 'gap': таңдалған қызыл жер (gap.js), тұтқасы жоқ
   clipEl.hidden = !p;
+  clipEl.classList.toggle('is-gap', S.tab === 'gap');
   if (!p) return;
   clipEl.style.left = (padW + p.start * PPS) + 'px';
   clipEl.style.width = Math.max(4, (p.end - p.start) * PPS) + 'px';
@@ -119,7 +122,7 @@ export function placeClip() {
 clipEl.addEventListener('pointerdown', (e) => {
   const side = e.target.dataset.h;
   const p = S.piece;
-  if (!side || !p) return;
+  if (!side || !p || S.tab !== 'clip') return;
   e.preventDefault();
   v.pause();
   T.held = true;
@@ -189,19 +192,19 @@ export function onTimelineClick(e) {
   const slack = 7 / PPS;
   v.pause();
   if (y >= Y_LANE - 2) {
-    const row = Math.max(0, Math.floor((y - Y_LANE) / TL.lane));
-    const kind = lanes()[row] || 'none';
-    const rows = textRows(); // мәтін жолағы бірінші тұрады, сондықтан оның қатары row-ға тең
-    const list = { text: S.texts.filter((k) => rows.of[k.id] === row), sub: S.subs.lines, pic: S.pics, track: S.sound.tracks }[kind] || [];
+    const L = laneList();
+    const ln = L.find((x) => y < x.y + x.h) || L[L.length - 1];
+    const kind = ln.kind;
+    const list = laneItems(ln);
+    T.lane = kind; // жіңішке жолақты басса, сол түр ашылады
     const add = laneAdd[kind];
     const lx = e.clientX - r.left;
     if (add && lx >= add.x - 4 && lx <= add.x + add.w) {
-      if (kind === 'text') addText(); else openTool('sub');
+      if (kind === 'text') addText(); else openTool(kind === 'track' ? 'sound' : 'sub');
       return;
     }
     const hit = (k) => t >= k.start - slack && t <= k.end + slack;
-    // Дыбыс жолағында эффект музыканың үстінде тұрады, сондықтан алдымен соны іздейміз.
-    const it = (kind === 'track' && [...list].reverse().find((k) => k.kind === 'sfx' && hit(k))) || [...list].reverse().find(hit);
+    const it = [...list].reverse().find(hit);
     if (it) {
       seek(clamp(at, it.start + 0.01, Math.max(it.start + 0.01, it.end - 0.02)));
       S.piece = null;
@@ -209,6 +212,7 @@ export function onTimelineClick(e) {
       if (kind === 'track') { S.trackSel = it.id; S.tab = 'track'; }
       else if (kind === 'pic') { S.picSel = it.id; S.tab = 'pic'; }
       else if (kind === 'sub') { S.subSel = it.id; S.tab = 'sub'; }
+      else if (kind !== 'text') { S.bandSel = it.id; S.tab = 'band'; }
       else { S.sel = it.id; S.tab = 'text'; }
       refreshUi();
       return;
@@ -216,9 +220,11 @@ export function onTimelineClick(e) {
   }
   seek(at);
   if (y >= Y_CLIP && y < Y_LANE - 2) {
-    // Кесілмеген жерді басса, сол бөлік таңдалады. Кесілген жерде оң жақта «Қайтару» шығады.
+    // Кесілмеген жерді басса, сол бөлік таңдалады; қызыл жерді басса, соның өзі (қайтаруға не біржола өшіруге).
     const p = pieceAt(at);
+    const g = p ? null : gapAt(at);
     if (p) showPiece(p);
+    else if (g) showGap(g);
     else drop();
   } else {
     drop();

@@ -1,7 +1,8 @@
-// Қабат: видеоның үстіне қойылатын фото. Күйі S.pics, суреттердің өзі жадта тұрады (тарихқа түспейді).
+// Қабат: видеоның үстіне қойылатын фото мен видео (видеосы vidpics.js-те). Күйі S.pics, суреттердің өзі жадта тұрады (тарихқа түспейді).
 import { t } from '../i18n.js';
 import { S, T, toast } from './core.js';
 import { cutPerson, loadCutout } from './cutout.js';
+import { keepVid, readVids, vidSource } from './vidpics.js';
 
 // ---------- Фото ----------
 // Фото: { id, key, name, start, end (таймлайн уақыты), x, y (ортасы, кадрдың үлесімен), w (ені, кадр енінің үлесімен), shape, cut (фонсыз) }.
@@ -11,6 +12,11 @@ let count = 0;
 export const SHAPES = ['rect', 'round', 'circle'];
 export const PIC_MIN = 0.08, PIC_MAX = 1.6;
 export const selPic = () => S.pics.find((x) => x.id === S.picSel) || null;
+// vidpics.js-ке: қабаттағы видео да осы қоймада тұрады ({ el, file, ar, dur }).
+export const picMedia = (key) => media.get(key) || null;
+export const putPic = (key, m) => { media.set(key, m); };
+export const newPicKey = () => 'p' + (++count);
+export const vidFrames = (time) => readVids(time); // export.js осы жерден алады (онда жаңа импортқа орын жоқ)
 
 function viaImg(file) {
   return new Promise((ok, bad) => {
@@ -51,7 +57,7 @@ export async function addPicFile(file) {
   cv.height = Math.max(1, Math.round(im.height * k));
   cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
   im.close?.();
-  const key = 'p' + (++count);
+  const key = newPicKey();
   media.set(key, { cv, ar: cv.width / cv.height });
   const start = Math.min(T.scrub, Math.max(0, S.duration - 0.3));
   showPic({ id: S.nextId++, key, name: file.name.replace(/\.[^.]+$/, '').slice(0, 30), start, end: Math.min(S.duration, start + 3), x: 0.5, y: 0.5, w: 0.5, shape: 'rect' });
@@ -82,7 +88,7 @@ export function nextShape() {
 // Фонсыз көшірмені дайындайды (модель керек болса жүктейді). Адам табылмаса фото бұрынғы күйінде қалады.
 async function ensureCut(key) {
   const m = media.get(key);
-  if (!m || m.cut || m.busy) return;
+  if (!m || m.cut || m.busy || !m.cv) return; // видеоның фоны алынбайды
   m.busy = true;
   try {
     await loadCutout();
@@ -104,11 +110,25 @@ export async function togglePicCut() {
   p.cut = !p.cut;
   if (p.cut) await ensureCut(p.key);
 }
+// Жобаны сақтауға (projects.js): фотоның өзі файл түрінде, және оны сол кілтімен орнына қою.
+export const picBlob = (key) => new Promise((ok) => { const m = media.get(key); if (!m) ok(null); else if (m.file) ok(m.file); else m.cv.toBlob(ok, 'image/png'); });
+export async function restorePic(key, blob) {
+  count = Math.max(count, Number(key.slice(1)) || 0);
+  if (String(blob.type).startsWith('video')) return keepVid(key, blob);
+  const im = await readImage(blob);
+  const cv = document.createElement('canvas');
+  cv.width = im.width;
+  cv.height = im.height;
+  cv.getContext('2d').drawImage(im, 0, 0);
+  im.close?.();
+  media.set(key, { cv, ar: cv.width / cv.height });
+}
 // Сақтау алдында: фонсыз тұрған фотолардың бәрі дайын болуы керек.
 export const prepCuts = () => Promise.all(S.pics.filter((p) => p.cut).map((p) => ensureCut(p.key)));
 
-// time сәтінде көрінетін фотоларды салады (алдын ала көру мен сақтауға ортақ). Салынғандарының орнын қайтарады.
-export function drawPics(g, W, H, time) {
+// time сәтінде көрінетін фото мен видеоларды салады (алдын ала көру мен сақтауға ортақ). Салынғандарының орнын қайтарады.
+// exporting: сақтау кезінде қабат видеосының кадры алдын ала дайындалған (readVids).
+export function drawPics(g, W, H, time, exporting) {
   const boxes = [];
   for (const p of S.pics) {
     const m = media.get(p.key);
@@ -131,7 +151,8 @@ export function drawPics(g, W, H, time) {
       g.clip();
     }
     if (p.cut && !m.cut) ensureCut(p.key); // артқа қайтарғаннан кейін не көшірмеде: дайын болғанша түпнұсқасы тұрады
-    g.drawImage(p.cut && m.cut ? m.cut : m.cv, x, y, w, h);
+    const img = m.el ? vidSource(p, m, exporting) : p.cut && m.cut ? m.cut : m.cv;
+    if (img) g.drawImage(img, x, y, w, h);
     g.restore();
     boxes.push({ pid: p.id, ...box });
   }

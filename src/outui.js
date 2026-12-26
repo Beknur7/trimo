@@ -25,6 +25,8 @@ export function fillOut() {
     if (b.dataset.fmt === 'tall') b.disabled = !canTall();
   }
   $('out-note').textContent = note();
+  for (const b of $('out-fps').children) b.setAttribute('aria-pressed', String((Number(b.dataset.fps) || null) === S.fps));
+  for (const b of $('out-br').children) b.setAttribute('aria-pressed', String((b.dataset.br || null) === S.br));
   const box = $('out-q');
   box.textContent = '';
   const now = outSize();
@@ -65,4 +67,7 @@ export function ensureFollow() {
 
 export function buildOutUi() {
   for (const b of $('out-fmt').children) b.addEventListener('click', () => pick(b.dataset.fmt || null));
+  // Кадр жиілігі мен файл сапасы монтаж емес, тек сақтауға әсер етеді (тарихқа түспейді, жобамен бірге сақталады).
+  for (const b of $('out-fps').children) b.addEventListener('click', () => { S.fps = Number(b.dataset.fps) || null; fillOut(); });
+  for (const b of $('out-br').children) b.addEventListener('click', () => { S.br = b.dataset.br || null; fillOut(); });
 }

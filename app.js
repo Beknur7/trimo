@@ -15,17 +15,17 @@ import { selItem } from './src/selbar.js';
 import { copyTrack, removeTrack, soundBuf } from './src/sound.js';
 import { buildSoundUi, openSounds } from './src/soundui.js';
 import {
-  addText, applyTpl, buildStyleUi, clamp, closeTool, liftSheet, openStyle, openTool, openWrite, refreshUi,
+  addText, applyTpl, buildStyleUi, clamp, closeTool, openStyle, openTool, openWrite, refreshUi,
   removeText, selectText,
 } from './src/tools.js';
 import { clearSubs, removeLine, runSubs, stepSub, stopSubs } from './src/subtitles.js';
-import { buildShadeUi } from './src/shade.js';
-import { addPicFile, copyPic, nextShape, removePic, togglePicCut } from './src/pics.js';
-import { buildBgUi } from './src/bgui.js';
+import { buildGapUi } from './src/gap.js';
+import { buildLayerUi } from './src/layerui.js';
 import { buildOutUi, ensureFollow } from './src/outui.js';
+import { buildPackUi, packAfterOpen } from './src/packui.js';
+import { buildProjectsUi, fillProjects, saveNow, startProject } from './src/projects.js';
+import { buildTextUi, liftSheet } from './src/textui.js';
 import { buildCoverUi, openCover } from './src/cover.js';
-import { buildLookUi, openLook } from './src/lookui.js';
-import { buildFxUi } from './src/fxui.js';
 import { startTour } from './src/tour.js';
 import { drawOverlay, ovBoxes } from './src/overlay.js';
 import { nextSafe, safeMode } from './src/safe.js';
@@ -35,7 +35,7 @@ import './src/shell.js';
 
 // ---------- Оқиғалар ----------
 
-$('file').addEventListener('change', (e) => openFile(e.target.files[0]));
+$('file').addEventListener('change', (e) => openFile(e.target.files[0]).then(() => { startProject(); packAfterOpen(); }));
 $('file2').addEventListener('change', (e) => addFile(e.target.files[0]).then(ensureFollow));
 
 const home = $('home');
@@ -48,7 +48,7 @@ home.addEventListener('drop', (e) => {
   if (f) openFile(f);
 });
 
-$('back').addEventListener('click', () => { v.pause(); stopThumbs(); show('home'); });
+$('back').addEventListener('click', () => { v.pause(); stopThumbs(); saveNow().finally(fillProjects); show('home'); });
 $('play').addEventListener('click', togglePlay);
 // Екі ойнатқыштың қайсысы көрініп тұрса, соның оқиғасын ғана тыңдаймыз.
 for (const el of [v, vb]) {
@@ -123,6 +123,9 @@ $('retakes').addEventListener('change', (e) => {
 });
 
 buildStyleUi();
+buildTextUi();
+buildPackUi();
+buildProjectsUi();
 $('tab-cut').addEventListener('click', () => openTool('cut'));
 $('tab-text').addEventListener('click', () => openTool('text'));
 $('tab-sub').addEventListener('click', () => { v.pause(); openTool('sub'); });
@@ -141,34 +144,11 @@ $('tx-style').addEventListener('click', openStyle);
 $('tx-auto').addEventListener('click', () => { v.pause(); S.tab = 'sub'; S.sheet = null; refreshUi(); });
 $('tx-del').addEventListener('click', () => { if (S.tab === 'sub') removeLine(); else removeText(); });
 $('sb-clear').addEventListener('click', () => { clearSubs(); S.tab = 'text'; refreshUi(); });
-// Қабат: видеоның үстіне түсетін нәрселер.
-buildShadeUi();
-$('tab-layer').addEventListener('click', () => openTool('layer'));
-$('ly-shade').addEventListener('click', () => { S.sheet = 'shade'; refreshUi(); });
-buildBgUi();
+// Қабат, фильтр, эффект, фото және таймлайндағы қабат жолақтары: байлауы layerui.js-те.
+buildLayerUi();
+buildGapUi();
 buildOutUi();
 buildCoverUi();
-$('ly-bg').addEventListener('click', () => { S.sheet = 'bg'; refreshUi(); });
-$('bg-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
-$('pc-cut').addEventListener('click', async () => { const job = togglePicCut(); refreshUi(); await job; refreshUi(); commit(); });
-$('sd-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
-$('pic-file').addEventListener('change', async (e) => {
-  const f = e.target.files[0];
-  e.target.value = '';
-  v.pause();
-  if (await addPicFile(f)) { refreshUi(); commit(); }
-});
-$('pc-shape').addEventListener('click', () => { nextShape(); commit(); });
-$('pc-copy').addEventListener('click', () => { copyPic(); refreshUi(); commit(); });
-$('pc-del').addEventListener('click', () => { removePic(); refreshUi(); commit(); });
-// Фильтр: түс пресеттері мен баптау.
-buildLookUi();
-$('tab-look').addEventListener('click', () => { closeTool(); S.sheet = 'look'; openLook(); refreshUi(); });
-$('lk-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
-// Эффект: видеоға қозғалыс пен көңіл-күй, видеолар арасындағы өту, маска.
-buildFxUi();
-$('tab-fx').addEventListener('click', () => { closeTool(); S.sheet = 'fx'; refreshUi(); });
-$('fx-ok').addEventListener('click', () => { S.sheet = null; refreshUi(); });
 // Дыбыс: музыка, эффект, өз файлың, дауыс өңдеу; таңдалған дыбыс жолының құралдары.
 buildSoundUi();
 $('tab-sound').addEventListener('click', () => openTool('sound'));

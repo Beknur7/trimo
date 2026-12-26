@@ -5,10 +5,11 @@ import { t } from '../i18n.js';
 // Әр қадам экрандағы бір жерді жарық қалдырып, қасына тақырып пен қысқа жазу қояды.
 // Алғаш рет өзі шығады (localStorage), кейін жоғарыдағы «?» батырмасымен қайта ашылады.
 
-const KEY = 'trimo-tour2';
+const KEY = 'trimo-tour3';
 // Қадамдар реті экрандағы жұмыс ретімен бірдей: таспа, бөліктер, құралдар, сақтау.
-// Жазулары i18n.js ішінде: 'tour.N.h' тақырыбы, 'tour.N' түсіндірмесі.
-const STEPS = ['.tlw', '#play', '.tlw', '.tlw', '#tl-add', '#tab-cut', '#tab-split', '#tab-text', '#tab-sub', '#tab-sound', '#tab-layer', '#tab-look', '#tab-fx', '.bar-r', '#full', '#save'];
+// Жазулары i18n.js ішінде: 'tour.K.h' тақырыбы, 'tour.K' түсіндірмесі (K: KEYS-тегі сол қадамның кілті).
+const STEPS = ['.tlw', '#play', '.tlw', '.tlw', '.tlw', '#tl-add', '#tab-pack', '#tab-cut', '#tab-split', '#tab-text', '#tab-sub', '#tab-sound', '#tab-layer', '#tab-look', '#tab-fx', '.bar-r', '#full', '#save'];
+const KEYS = [1, 2, 3, 4, 'band', 5, 'pack', 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 const WIDE = new Set(['.tlw']);
 let el = null;
 let at = 0;
@@ -23,8 +24,8 @@ function place() {
   const card = el.querySelector('.tour-card');
   const last = at === STEPS.length - 1;
   el.querySelector('.tour-n').textContent = `${at + 1} / ${STEPS.length}`;
-  el.querySelector('.tour-h').textContent = t(`tour.${at + 1}.h`);
-  el.querySelector('.tour-t').textContent = t('tour.' + (at + 1));
+  el.querySelector('.tour-h').textContent = t(`tour.${KEYS[at]}.h`);
+  el.querySelector('.tour-t').textContent = t('tour.' + KEYS[at]);
   el.querySelector('.tour-skip').textContent = t('tour.skip');
   el.querySelector('.tour-skip').hidden = last;
   el.querySelector('.tour-prev').textContent = t('tour.prev');

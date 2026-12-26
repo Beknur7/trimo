@@ -5,12 +5,35 @@ export const $ = (id) => document.getElementById(id);
 export const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
 // Таймлайнның қабаттары (жоғарыдан төмен): уақыт белгілері, видео жолағы (кадрлар, дауыс толқыны),
 // мәтін жолағы (бірнеше қатар болуы мүмкін), субтитр жолағы, дыбыс жолағы (музыка не эффект қосылғанда ғана шығады). Реті CapCut-тағыдай: видео үстінде, қосылатын нәрселер астында.
-export const TL = { ruler: 20, lane: 30, thumb: 44, wave: 20 };
+export const TL = { ruler: 20, lane: 30, slim: 10, thumb: 44, wave: 20 };
 export const Y_CLIP = TL.ruler;
 export const Y_WAVE = Y_CLIP + TL.thumb;
 export const Y_LANE = Y_WAVE + TL.wave + 4;
-// Таймлайндағы жолақтар, жоғарыдан төмен. Фото мен дыбыс жолағы бірдеңе қосылғанда ғана шығады (әрқайсысы +30 px).
-export const lanes = () => [...Array(textRows().n).fill('text'), 'sub', ...(S.pics.length ? ['pic'] : []), ...(S.sound.tracks.length ? ['track'] : [])];
+// Таймлайндағы жолақтар, жоғарыдан төмен. Мәтін, субтитр, дыбыс жолағы әрдайым тұрады (бос болса «+ қосу» жазуымен); фото мен қабат жолақтары (bands.js) бірдеңе қосылғанда ғана шығады.
+export const BAND_KINDS = ['fx', 'look', 'shade', 'bg', 'mask'];
+export const lanes = () => [...Array(textRows().n).fill('text'), 'sub', ...(S.pics.length ? ['pic'] : []), ...BAND_KINDS.filter((k) => S.bands.some((b) => b.kind === k)), 'track'];
+// Таңдалған нәрсе қай жолақта тұр (ештеңе таңдалмаса null).
+export function tabLane() {
+  if (S.tab === 'band') return (S.bands.find((b) => b.id === S.bandSel) || {}).kind || null;
+  return ['text', 'sub', 'pic', 'track'].includes(S.tab) ? S.tab : null;
+}
+// Жолақтардың орны: { kind, row, y, h }. Бесеуден көп болса, соңғы ұсталған түрден басқасы жіңішке сызық болып жиналады
+// (CapCut-тағыдай), әйтпесе видео тым кішірейіп кетеді. Жіңішке жолақты басса, сол түр ашылады.
+export const LANES_MAX = 5;
+export function laneList() {
+  const kinds = lanes();
+  let open = tabLane() || T.lane;
+  if (!kinds.includes(open)) open = kinds[0];
+  const out = [];
+  let y = Y_LANE, row = 0;
+  kinds.forEach((kind, i) => {
+    row = kind === kinds[i - 1] ? row + 1 : 0;
+    const h = kinds.length > LANES_MAX && kind !== open ? TL.slim : TL.lane;
+    out.push({ kind, row, y, h });
+    y += h;
+  });
+  return out;
+}
 // Бір уақытта тұрған мәтіндер таймлайнда бірінің астына бірі түседі (CapCut-тағыдай). Қатар мәтіннің өзінде сақталады (`row`),
 // сондықтан сүйрегенде мәтін қатардан қатарға өзі секірмейді. Қатары жоқ (жаңа) не көршісімен қабаттасқан мәтін бос қатарға түседі,
 // бос қалған қатар жойылады. TEXT_ROWS-тан асқаны соңғы қатарда қалады.
@@ -29,7 +52,7 @@ export function textRows() {
   for (const it of done) { it.row = live.indexOf(it.row); of[it.id] = it.row; }
   return { of, n: Math.max(1, live.length) };
 }
-export const tlh = () => Y_LANE + TL.lane * lanes().length + 4;
+export const tlh = () => { const L = laneList(), e = L[L.length - 1]; return e.y + e.h + 4; };
 export const FADE = 0.004; // кескен жерде шертпе болмас үшін дыбысты 4 мс-те өшіріп-қосамыз
 
 export const S = {
@@ -37,12 +60,13 @@ export const S = {
   name: '', canDecodeVideo: false,
   duration: 0, width: 0, height: 0,
   fmt: null, q: null, // кадр пішіні мен сақтау сапасы (frame.js)
+  fps: null, br: null, // сақтау: кадр жиілігінің шегі (null: 30) мен файл сапасы ('low' жеңіл, null қалыпты, 'max' жоғары); outui.js
   db: null, levels: null,
   cuts: [], pauses: [], retakes: [], useRetakes: true, strength: 0.5,
   outSize: null, abort: null, resultUrl: null,
   texts: [], sel: null, nextId: 1,
   layer: [], marks: [], piece: null, // қолмен жасалған өзгерістер қабаты, бөлу белгілері, таңдалған бөлік
-  tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'clip', 'text', 'sub', 'layer', 'sound', 'track' (таңдалған дыбыс жолы), 'pic' (таңдалған фото)
+  tab: null,   // ашық құрал: null (құралдар тізімі), 'cut', 'clip', 'text', 'sub', 'layer', 'sound', 'track' (таңдалған дыбыс жолы), 'pic' (таңдалған фото), 'band' (таңдалған қабат жолағы)
   sheet: null, // астыдан шыққан парақ: null, 'style', 'write', 'shade', 'look', 'snd', 'mix', 'vol', 'fx', 'bg'
   shade: { key: null, power: 0.7 }, // видео үстіндегі градиент (shade.js)
   look: { key: null, amount: 1, adj: { bright: 0, contrast: 0, sat: 0, warm: 0, fade: 0, vig: 0 } }, // түс: фильтр мен баптау (look.js)
@@ -51,6 +75,7 @@ export const S = {
   fx: { key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8, bg: null, bgpow: 0.6, stab: null, spow: 0.6 }, // эффект, видеолар арасындағы өту, маска (fx.js)
   speed: 1, // бүкіл видеоның жылдамдығы (0.5 … 2)
   pics: [], picSel: null, // видео үстіндегі фотолар (pics.js)
+  bands: [], bandSel: null, pack: null, // таймлайндағы қабат жолақтары: эффект, фильтр, градиент, фон, маска (bands.js)
   subBusy: false, subJob: null, subSel: null,
   subs: {
     lines: [], words: null, edited: false,
@@ -64,6 +89,7 @@ export const T = {
   lastProg: -1,    // соңғы рет өзіміз қойған айналдыру орны
   userScrollAt: 0, // адам соңғы рет таймлайнды жылжытқан уақыт
   held: false,     // саусақ таймлайнда не тұтқада тұр
+  lane: 'text',    // соңғы ұсталған жолақтың түрі: жолақ көп болғанда осы ғана ашық тұрады
   primed: false,
   standbyAt: -2,   // күтіп тұрған ойнатқыш қойылған сәт; -1: керек емес, -2: қайта есептеу керек
   swapOk: true,

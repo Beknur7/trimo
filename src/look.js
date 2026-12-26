@@ -1,4 +1,5 @@
-// Фильтр, пресет және баптау: видеоның түсі. Күйі S.look, салуы grade.js арқылы.
+// Фильтр, пресет және баптау: видеоның түсі. Таймлайндағы 'look' жолағынан алынады (bands.js), салуы grade.js арқылы.
+import { bandAt, hasBand } from './bands.js';
 import { $, S, T } from './core.js';
 import { cutReady, loadCutout, personMask } from './cutout.js';
 import { fxOn, fxParams } from './fx.js';
@@ -57,7 +58,7 @@ export function lookParams(look = S.look) {
 
 // Кадрға қолданылатынның бәрі: түс (фильтр, баптау) мен fx.js-тегі эффект, өту, маска. tl: таймлайн сәті.
 export function frameParams(tl, shown) {
-  const p = lookParams();
+  const p = lookParams(bandAt('look', tl) || S.look);
   const f = fxParams(tl, shown);
   if (!p && !f) return null;
   const out = { ...p, ...f, aspect: S.width / S.height };
@@ -119,7 +120,7 @@ export function drawLook(ox, oy, w, h) {
 // ---------- Сақтау ----------
 // Сақтауда әр кадр алдымен кәдімгідей салынады, сосын осы функция оны өңдеп, орнына қайта салады (tl: кадрдың таймлайн сәті).
 export function makeLookPass(w, h) {
-  if (!lookParams() && !fxOn()) return null;
+  if (!lookParams() && !fxOn() && !hasBand('look')) return null;
   const g = makeGrader(Object.assign(document.createElement('canvas'), { width: w, height: h }));
   return g && ((ctx, frame, tl) => {
     const p = frameParams(tl);

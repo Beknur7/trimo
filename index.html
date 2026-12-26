@@ -59,6 +59,14 @@
     </label>
     <input id="file" type="file" accept="video/*" class="sr">
     <p id="home-err" class="err" role="alert" hidden></p>
+    <div class="h-sec">
+      <h2 data-i18n="home.packs">Шаблондар</h2>
+      <div class="packs" id="h-packs" role="group" aria-label="Шаблондар" data-i18n-aria="home.packs"></div>
+    </div>
+    <div class="h-sec" id="h-proj-sec" hidden>
+      <h2 data-i18n="home.proj">Жобалар</h2>
+      <div class="projs" id="h-projs"></div>
+    </div>
     <button class="link" id="install" type="button" hidden data-i18n="home.install">Қосымша етіп орнату</button>
 
     <p class="foot" data-i18n="home.foot">Видео телефоннан шықпайды. Бәрі осы құрылғыда өңделеді.</p>
@@ -133,6 +141,7 @@
       <label class="tl-add" id="tl-add" for="file2" aria-label="Видео қосу" data-i18n-aria="clip.add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 V19 M5 12 H19"/></svg></label>
       <input id="file2" type="file" accept="video/*" class="sr">
       <input id="pic-file" type="file" accept="image/*" class="sr">
+      <input id="vid-file" type="file" accept="video/*" class="sr">
       <input id="sn-file" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" class="sr">
       <span class="tl-time"><b id="t-now">0:00</b><i>/</i><span id="t-new"></span><s id="t-old"></s></span>
       <i class="head" aria-hidden="true"></i>
@@ -140,6 +149,10 @@
 
     <div class="tray">
       <nav class="dock" id="dock" aria-label="Құралдар" data-i18n-aria="tools">
+        <button class="blk" id="tab-pack" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5 H10.5 V10.5 H4.5 Z M13.5 4.5 H19.5 V10.5 H13.5 Z M4.5 13.5 H10.5 V19.5 H4.5 Z M16.5 13.5 V19.5 M13.5 16.5 H19.5"/></svg>
+          <span data-i18n="pack">Шаблон</span>
+        </button>
         <button class="blk" id="tab-cut" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="17.5" r="2.7"/><circle cx="17.5" cy="17.5" r="2.7"/><path d="M8.3 15.5 L18 4 M15.7 15.5 L6 4"/></svg>
           <span data-i18n="cut">Кесу</span>
@@ -208,6 +221,7 @@
         <button class="blk blk-b" type="button" data-back aria-label="Құралдарға қайту" data-i18n-aria="tools.back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19"/></svg></button>
         <div class="blks blks-l">
           <label class="blk" id="ly-photo" for="pic-file"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17 L10 12.5 L13.5 15.5 L16 13.5 L19.5 16.5"/></svg><span data-i18n="pic">Фото</span></label>
+          <label class="blk" id="ly-video" for="vid-file"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="12.5" height="12" rx="2.5"/><path d="M16 10.5 L20.5 8 V16 L16 13.5"/></svg><span data-i18n="ly.video">Видео</span></label>
           <button class="blk" id="ly-shade" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M7.5 11 H16.5 M7.5 13.8 H16.5 M7.5 16.6 H16.5"/></svg><span data-i18n="shade">Градиент</span></button>
           <button class="blk" id="ly-bg" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3.2"/><path d="M5.5 20 C5.5 16 8.5 14 12 14 C15.5 14 18.5 16 18.5 20"/><path d="M4 4 H7 M4 4 V7 M20 4 H17 M20 4 V7" stroke-dasharray="1.5 2"/></svg><span data-i18n="bg">Фон</span></button>
         </div>
@@ -234,6 +248,23 @@
         </div>
       </div>
 
+      <div class="tool" id="p-gap" hidden>
+        <button class="blk blk-b" type="button" data-back aria-label="Құралдарға қайту" data-i18n-aria="tools.back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19"/></svg></button>
+        <div class="blks blks-l">
+          <button class="blk" id="gp-restore" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 L4 9 L8 13 M4 9 H14 A5 5 0 0 1 14 19 H9"/></svg><span data-i18n="restore">Қайтару</span></button>
+          <button class="blk" id="gp-del" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M10 7 V5 H14 V7 M7 7 L8 19 H16 L17 7 M10.5 10.5 V15.5 M13.5 10.5 V15.5"/></svg><span data-i18n="clip.del">Өшіру</span></button>
+          <button class="blk" id="gp-all" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7 H20 M9 7 V5 H15 V7 M6.5 7 L7.5 19 H16.5 L17.5 7 M9.5 11 L14.5 16 M14.5 11 L9.5 16"/></svg><span data-i18n="gap.all">Бәрін өшіру</span></button>
+        </div>
+      </div>
+      <div class="tool" id="p-band" hidden>
+        <button class="blk blk-b" type="button" data-back aria-label="Құралдарға қайту" data-i18n-aria="tools.back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19"/></svg></button>
+        <div class="blks blks-l">
+          <button class="blk" id="bd-edit" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7 H20 M4 12 H20 M4 17 H20"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg><span data-i18n="band.edit">Өзгерту</span></button>
+          <button class="blk" id="bd-split" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 V20.5 M8 7 H5.5 V17 H8 M16 7 H18.5 V17 H16"/></svg><span data-i18n="split">Бөлу</span></button>
+          <button class="blk" id="bd-copy" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5 V6.5 A2 2 0 0 0 13.5 4.5 H6.5 A2 2 0 0 0 4.5 6.5 V13.5 A2 2 0 0 0 6.5 15.5 H8.5"/></svg><span data-i18n="copy">Көшіру</span></button>
+          <button class="blk" id="bd-del" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M10 7 V5 H14 V7 M7 7 L8 19 H16 L17 7 M10.5 10.5 V15.5 M13.5 10.5 V15.5"/></svg><span data-i18n="tx.del">Жою</span></button>
+        </div>
+      </div>
       <div class="tool" id="p-track" hidden>
         <button class="blk blk-b" type="button" data-back aria-label="Құралдарға қайту" data-i18n-aria="tools.back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19"/></svg></button>
         <div class="blks blks-l">
@@ -274,12 +305,15 @@
     </div>
 
     <div class="sheet" id="sh-style" hidden>
+      <div class="st-in" id="st-in-row"><input id="st-input" type="text" placeholder="Мәтінді жаз" data-i18n-ph="wr.ph" aria-label="Мәтін" data-i18n-aria="text" autocomplete="off" enterkeyhint="done"></div>
       <div class="sh-h">
-        <div class="sh-tabs" id="st-tabs" role="tablist" aria-label="Мәтіннің түрі" data-i18n-aria="st.label">
+        <div class="sh-tabs sh-tabs-x" id="st-tabs" role="tablist" aria-label="Мәтіннің түрі" data-i18n-aria="st.label">
           <button type="button" role="tab" data-tab="tpl" data-i18n="st.tpl">Шаблон</button>
           <button type="button" role="tab" data-tab="font" data-i18n="st.font">Қаріп</button>
           <button type="button" role="tab" data-tab="color" data-i18n="st.color">Түс</button>
           <button type="button" role="tab" data-tab="size" data-i18n="st.size">Өлшем</button>
+          <button type="button" role="tab" data-tab="fx" data-i18n="st.fx">Эффект</button>
+          <button type="button" role="tab" data-tab="anim" data-i18n="st.anim">Анимация</button>
         </div>
         <button class="ic ic-ok" id="st-ok" type="button" aria-label="Дайын" data-i18n-aria="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg></button>
       </div>
@@ -301,6 +335,27 @@
           <span aria-hidden="true" data-i18n="st.big">Үлкен</span>
         </div>
         <p class="hint" data-i18n="st.hint">Видеодағы мәтіннің бұрышындағы нүктені тартсаң да өзгереді.</p>
+      </div>
+      <div class="sh-b" data-tab="fx">
+        <div class="seg seg-s" id="st-fxk" role="group" aria-label="Эффект" data-i18n-aria="st.fx">
+          <button type="button" data-key="ow" data-i18n="fx.ow">Обводка</button>
+          <button type="button" data-key="gw" data-i18n="fx.gw">Сияние</button>
+          <button type="button" data-key="op" data-i18n="fx.op">Мөлдірлік</button>
+        </div>
+        <div class="dots" id="st-fxc" role="group" aria-label="Түс" data-i18n-aria="st.color"></div>
+        <div class="range st-fxr">
+          <label for="st-fxv" id="st-fxlo"></label>
+          <input id="st-fxv" type="range" min="0" max="100" step="1" value="0">
+          <span aria-hidden="true" id="st-fxhi"></span>
+        </div>
+      </div>
+      <div class="sh-b" data-tab="anim">
+        <div class="seg seg-s" id="st-ak" role="group" aria-label="Анимация" data-i18n-aria="st.anim">
+          <button type="button" data-key="in" data-i18n="an.in">Кіру</button>
+          <button type="button" data-key="out" data-i18n="an.out">Шығу</button>
+          <button type="button" data-key="loop" data-i18n="an.loop">Айналым</button>
+        </div>
+        <div class="chips fxs" id="st-al" role="group" aria-label="Анимация" data-i18n-aria="st.anim"></div>
       </div>
     </div>
 
@@ -361,6 +416,15 @@
       </div>
     </div>
 
+    <div class="sheet" id="sh-pack" hidden>
+      <div class="sh-h">
+        <b class="sh-t" data-i18n="pack">Шаблон</b>
+        <button class="ic ic-ok" id="pk-ok" type="button" aria-label="Дайын" data-i18n-aria="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg></button>
+      </div>
+      <div class="packs" id="pk-list" role="group" aria-label="Шаблон" data-i18n-aria="pack"></div>
+      <button class="btn btn-main pk-auto" id="pk-auto" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 L13.8 9.2 L19.5 11 L13.8 12.8 L12 18.5 L10.2 12.8 L4.5 11 L10.2 9.2 Z M18.5 15.5 V20 M16.2 17.8 H20.8"/></svg><span data-i18n="pk.auto">Авто монтаж</span></button>
+      <p class="hint" data-i18n="pk.hint">Авто монтаж паузаны кеседі, субтитр жазады, таңдалған шаблонмен безендіреді. Бәрі таймлайнға жолақ болып түседі.</p>
+    </div>
     <div class="sheet" id="sh-shade" hidden>
       <div class="sh-h">
         <b class="sh-t" data-i18n="shade">Градиент</b>
@@ -399,6 +463,21 @@
       </div>
       <p class="hint out-note" id="out-note"></p>
       <div class="seg seg-s out-q" id="out-q" role="group" aria-label="Сапа" data-i18n-aria="ex.quality"></div>
+      <p class="out-l" data-i18n="out.fps">Кадр жиілігі (секундына)</p>
+      <div class="seg seg-s" id="out-fps" role="group" aria-label="Кадр жиілігі" data-i18n-aria="out.fps">
+        <button type="button" data-fps="24">24</button>
+        <button type="button" data-fps="25">25</button>
+        <button type="button" data-fps="">30</button>
+        <button type="button" data-fps="50">50</button>
+        <button type="button" data-fps="60">60</button>
+      </div>
+      <p class="out-l" data-i18n="out.br">Файл сапасы</p>
+      <div class="seg seg-s" id="out-br" role="group" aria-label="Файл сапасы" data-i18n-aria="out.br">
+        <button type="button" data-br="low" data-i18n="br.low">Жеңіл</button>
+        <button type="button" data-br="" data-i18n="br.std">Қалыпты</button>
+        <button type="button" data-br="max" data-i18n="br.max">Жоғары</button>
+      </div>
+      <p class="hint out-h" data-i18n="out.fpsh">50 мен 60 тек видеоның өзі солай түсірілген болса шығады. Жиілік пен сапа жоғары болған сайын файл үлкен, жинау ұзақ.</p>
     </div>
 
     <div class="sheet" id="sh-cover" hidden>

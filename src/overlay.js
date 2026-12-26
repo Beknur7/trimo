@@ -3,8 +3,9 @@ import { drawTexts, SIZE_MAX, SIZE_MIN } from '../text.js';
 import { $, og, ov, S, T } from './core.js';
 import { aimPlayers, fitPlayers, togglePlay, v } from './play.js';
 import { drawPics, PIC_MAX, PIC_MIN, selPic } from './pics.js';
+import { syncVids } from './vidpics.js';
 import { clamp, dropSel, fillStyle, openTool, openWrite, refreshUi, selectText, styleTarget } from './tools.js';
-import { drawShade } from './shade.js';
+import { drawShade, shadeAt } from './shade.js';
 import { drawLook } from './look.js';
 import { drawSafe } from './safe.js';
 import { drawCover } from './cover.js';
@@ -56,9 +57,11 @@ export function drawOverlay() {
   og.beginPath();
   og.rect(0, 0, S.width, S.height);
   og.clip();
+  syncVids(T.scrub, !v.paused);
   picBoxes = drawPics(og, S.width, S.height, T.scrub);
-  drawShade(og, S.width, S.height);
-  ovBoxes = drawTexts(og, S.width, S.height, items, T.scrub);
+  drawShade(og, S.width, S.height, shadeAt(T.scrub));
+  // Тоқтап тұрғанда таңдалған мәтін анимациясыз салынады: кіру анимациясының басында көрінбей қалмасын.
+  ovBoxes = drawTexts(og, S.width, S.height, items, T.scrub, !v.paused ? null : S.tab === 'text' ? S.sel : S.tab === 'sub' && S.subSel ? 'sub' + S.subSel : null);
   og.restore();
   drawSafe(og, S.width, S.height, 1 / k);
   drawCover(og, S.width, S.height, 1 / k);

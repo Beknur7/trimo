@@ -10,7 +10,7 @@ import { outSize, placeOf } from './frame.js';
 import { makeLookPass } from './look.js';
 import { drawPics, prepCuts } from './pics.js';
 import { seek, v } from './play.js';
-import { drawShade } from './shade.js';
+import { drawShade, shadeAt } from './shade.js';
 import { subItems } from './subtitles.js';
 import { refreshUi } from './tools.js';
 
@@ -82,7 +82,7 @@ export async function paintCover(g, cv, W, H, tracks, lookPass, texts) {
   }
   if (lookPass) lookPass(g, cv, at);
   drawPics(g, W, H, at);
-  drawShade(g, W, H);
+  drawShade(g, W, H, shadeAt(at));
   drawTexts(g, W, H, texts, at);
   if (c.title.trim()) drawText(g, W, H, item());
 }
@@ -144,7 +144,7 @@ async function render() {
   const pass = makeLookPass(W, H);
   if (pass) pass(g, cv, T.scrub);
   drawPics(g, W, H, T.scrub);
-  drawShade(g, W, H);
+  drawShade(g, W, H, shadeAt(T.scrub));
   drawTexts(g, W, H, texts, T.scrub);
   if (c.title.trim()) drawText(g, W, H, item());
   const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.92));

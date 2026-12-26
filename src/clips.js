@@ -122,6 +122,7 @@ export function movePiece(a, b, p) {
   }
   S.marks = S.marks.map(f).sort((x, y) => x - y);
   S.texts = S.texts.map(rigid);
+  S.bands = S.bands.map(rigid);
   const subs = S.subs;
   subs.lines = subs.lines.map(rigid).sort((x, y) => x.start - y.start);
   for (let i = 0; i < subs.lines.length - 1; i++) {
@@ -146,7 +147,7 @@ export function insertCopy(a, b) {
     return [{ ...g, out: g.in + b - g.t0 }, { src: g.src, in: g.in + b - g.t0, out: g.out, t0: b + len }];
   });
   S.segs = [...rest, ...copy].sort((x, y) => x.t0 - y.t0);
-  for (const k of ['pauses', 'retakes', 'layer', 'texts']) S[k] = S[k].map(grow);
+  for (const k of ['pauses', 'retakes', 'layer', 'texts', 'bands']) S[k] = S[k].map(grow);
   S.subs.lines = S.subs.lines.map(grow);
   if (S.subs.words) S.subs.words = S.subs.words.map(grow);
   // Көшірме келесі кадрмен жалғасып кетпесін: соңына бөлу белгісі қойылады.
