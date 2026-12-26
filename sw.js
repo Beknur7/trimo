@@ -1,6 +1,6 @@
 // Trimo қабығын сақтайды: интернет жоқта да ашылады.
 // Әрқашан алдымен желіден алады, сондықтан жаңарту бірден келеді.
-const CACHE = 'trimo-v34';
+const CACHE = 'trimo-v35';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'detect.js', 'retake.js', 'text.js', 'textfonts.js', 'textanim.js', 'subs.js', 'sub-worker.js', 'i18n.js',
   'src/core.js', 'src/open.js', 'src/editor.js', 'src/play.js', 'src/timeline.js', 'src/tllanes.js', 'src/joins.js', 'src/transui.js', 'src/mark.js', 'src/exportdraw.js', 'src/bands.js', 'src/layerui.js', 'src/textui.js', 'src/vidpics.js', 'src/packs.js', 'src/packui.js', 'src/automontage.js', 'src/projects.js', 'src/gap.js', 'src/pieces.js', 'src/tools.js',

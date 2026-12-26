@@ -5,10 +5,10 @@ import { loadFont } from '../text.js';
 import {
   ALL_FORMATS, AudioSampleSource, BlobSource, BufferTarget, canEncodeVideo,
   CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output,
-  QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, VideoSampleSink,
+  QUALITY_HIGH, VideoSampleSink,
 } from '../vendor/mediabunny.min.js';
 import { $, activeCuts, fail, fmt, fmtSize, outDuration, S, show } from './core.js';
-import { fillRes, outSize, placeOf, sizes } from './frame.js';
+import { bitrateOf, fillRes, outSize, placeOf, sizes } from './frame.js';
 import { trackAll } from './follow.js';
 import { writeAudio } from './exportaudio.js';
 import { runsFor } from './clips.js';
@@ -26,7 +26,7 @@ import { subItems } from './subtitles.js';
 
 // ---------- 3. Сақтау ----------
 
-const LONG = 90; // секунд
+const LONG = 45; // секунд: бұдан ұзын видео бөлік-бөлігімен жиналады (sink.js), жадты аз алады
 
 export function openExport() {
   v.pause();
@@ -125,7 +125,6 @@ export function abortError() {
 
 // Қалатын бөліктерді ретімен оқып, жаңа MP4-ке жазады. Әр бөлік өз видеосынан алынады (runsFor).
 async function exportVideo(runs, size, signal, onProgress, texts = []) {
-  // Ұзын видео (1,5 минуттан артық) бөлік-бөлігімен жиналады: жадты аз алады (sink.js).
   const lastRun = runs[runs.length - 1];
   const sink = (lastRun.o + lastRun.end - lastRun.in) / S.speed > LONG ? makeSink() : null;
   const output = sink
@@ -150,6 +149,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
 
     const cv = 'OffscreenCanvas' in window ? new OffscreenCanvas(size.w, size.h) : Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
     const g = cv.getContext('2d', { alpha: false });
+    g.imageSmoothingQuality = 'high'; // 4K-ны 1080p-ге кішірейткенде сурет қатқыл болмасын
     if (S.fx.stab) await stabAll();
     if (S.fmt === 'tall') await trackAll().catch(() => {}); // адам табылмаса, кадр ортасынан алынады
     if (S.fx.bg || S.bands.some((b) => b.kind === 'bg')) await loadCutout();
@@ -161,7 +161,7 @@ async function exportVideo(runs, size, signal, onProgress, texts = []) {
       vCodec = await getFirstEncodableVideoCodec(output.format.getSupportedVideoCodecs(), { width: size.w, height: size.h });
       if (!vCodec) throw new UserError(t('ex.err.size'));
     }
-    const videoSource = new CanvasSource(cv, { codec: vCodec, quality: { low: QUALITY_MEDIUM, max: QUALITY_VERY_HIGH }[S.br] || QUALITY_HIGH, keyFrameInterval: 2 });
+    const videoSource = new CanvasSource(cv, { codec: vCodec, bitrate: bitrateOf(size, cap, vCodec), latencyMode: 'quality', keyFrameInterval: 2 });
     output.addVideoTrack(videoSource);
 
     let audioSource = null;

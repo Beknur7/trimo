@@ -596,6 +596,8 @@ export function getLang() { return lang; }
 export function t(key, vars) {
   const v = D[lang][key] ?? D.kk[key];
   if (typeof v === 'function') return v(vars || {});
+  // Жай жолдағы {аты} да толтырылады.
+  if (typeof v === 'string' && vars) return v.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
   return v ?? key;
 }
 

@@ -56,6 +56,15 @@ export function outSize() {
   return list.find((x) => x.q === S.q) || list.find((x) => x.own);
 }
 
+// Сақталатын видеоның битрейті, бит/сек. Кітапхананың «сапа» деңгейі әр браузерде әртүрлі шығып, 1080p-де түпнұсқадан
+// 2–3 есе аз жазатын (сурет жұмсарып кететін), сондықтан сан нақты беріледі. 1080p, 30 к/с, H.264: жеңіл 5, қалыпты 10, жоғары 16 Мбит/с.
+// Кіші өлшемде пиксель санына қарай азаяды, 50–60 к/с-та 1,4 есе артады, үнемді кодекте (HEVC, VP9, AV1) кемиді.
+const MBPS = { low: 5, max: 16 }, EFF = { hevc: 0.65, vp9: 0.65, av1: 0.5, vp8: 1.2 };
+export function bitrateOf(size, fps, codec) {
+  const k = Math.pow((size.w * size.h) / (1920 * 1080), 0.9) * (fps > 40 ? 1.4 : 1) * (EFF[codec] || 1);
+  return Math.round(((MBPS[S.br] || 10) * 1e3 * k)) * 1e3;
+}
+
 // Жоғарғы батырмадағы жазу.
 export function fillRes() {
   $('res').textContent = S.width ? (S.fmt === 'tall' ? '9:16 · ' : '') + outSize().label : '';
