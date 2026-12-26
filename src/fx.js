@@ -1,9 +1,10 @@
-// Эффект, видеолар арасындағы өту және маска. Эффект, маска мен фон таймлайндағы жолақтан алынады (bands.js); өту мен тұрақтандыру S.fx-те. Бәрі grade.js шейдерінің параметріне айналады,
+// Эффект, бөліктер арасындағы өту және маска. Эффект, маска мен фон таймлайндағы жолақтан алынады (bands.js); өту әр түйістің өзінде (joins.js), тұрақтандыру S.fx-те. Бәрі grade.js шейдерінің параметріне айналады,
 // сондықтан алдын ала көру мен сақталған видео бірдей шығады.
 import { bandAt, hasBand } from './bands.js';
 import { locate } from './clips.js';
 import { outTime, S } from './core.js';
 import { placeOf } from './frame.js';
+import { liveTrans } from './joins.js';
 import { stabAt, stabWarm } from './stab.js';
 
 // ---------- Эффект, өту, маска ----------
@@ -13,14 +14,11 @@ export const TRANS = ['fade', 'white', 'zoom', 'spin', 'slide', 'glitch'];
 export const MASKS = ['circle', 'box', 'wide'];
 // Адамның артындағы фон: blur бұлдыратады, қалғаны бір түске бояйды.
 export const BGS = { blur: null, black: [0, 0, 0], white: [1, 1, 1], green: [0, 0.69, 0.25] };
-// key: эффект, power: оның күші (0..1); trans: өту, tdur: ұзақтығы (сек); mask: маска, msize: өлшемі (0..1);
+// key: эффект, power: оның күші (0..1); mask: маска, msize: өлшемі (0..1);
 // bg: фон түрі (BGS кілті), bgpow: бұлдыр күші (0..1); stab: стабилизация ('on'), spow: оның күші (0..1).
-export const fxOff = () => ({ key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8, bg: null, bgpow: 0.6, stab: null, spow: 0.6 });
+export const fxOff = () => ({ key: null, power: 0.7, mask: null, msize: 0.8, bg: null, bgpow: 0.6, stab: null, spow: 0.6 });
 
-// Түйіскен жерлер (таймлайн уақыты): екі видеоның арасы не орны ауысқан бөліктің шеті. Бір видеодан пауза алынып тасталған жер
-// (кейінгі бөлік сол видеоның әрі қарайғы жері) түйіс емес: онда жай секіріс болады, әйтпесе әр алынған паузада өту шығар еді.
-export const joins = () => S.segs.slice(1).filter((g, i) => g.src !== S.segs[i].src || g.in < S.segs[i].out - 1e-3).map((g) => g.t0);
-export const fxOn = () => !!(S.fx.key || S.fx.mask || S.fx.bg || S.fx.stab || (S.fx.trans && joins().length) || hasBand('fx') || hasBand('mask') || hasBand('bg'));
+export const fxOn = () => !!(S.fx.key || S.fx.mask || S.fx.bg || S.fx.stab || S.trans.length || hasBand('fx') || hasBand('mask') || hasBand('bg'));
 
 // Бір саннан әрдайым бірдей шығатын «кездейсоқ» мән (0..1): алдын ала көру мен сақтау бірдей дірілдейді.
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
@@ -96,16 +94,16 @@ export function fxParams(tl, shown) {
     EF[key](p, eb ? eb.power : f.power, tl, part, outTime(tl) - outTime(a0), eb ? outTime(a1) - outTime(tl) : 9);
     on = true;
   }
-  if (f.trans && TR[f.trans]) {
-    // Қашықтық дайын видеоның уақытымен өлшенеді: жіктің жанындағы пауза кесілсе де өту көрінеді.
-    const half = f.tdur / 2, ot = outTime(tl);
-    let u = null;
-    for (const j of joins()) {
-      const d = tl < j ? Math.min(-0.001, ot - outTime(j)) : ot - outTime(j);
-      if (Math.abs(d) < half && (u === null || Math.abs(d) < Math.abs(u) * half)) u = d / half;
+  if (S.trans.length) {
+    // Қашықтық дайын видеоның уақытымен өлшенеді: түйістегі қызыл жер кесілсе де өту көрінеді. Ең жақын түйістікі алынады.
+    const ot = outTime(tl);
+    let u = null, key = null;
+    for (const j of liveTrans()) {
+      const d = (tl < j.b ? Math.min(-0.001, ot - outTime(j.b)) : ot - outTime(j.b)) / (j.dur / 2);
+      if (Math.abs(d) < 1 && (u === null || Math.abs(d) < Math.abs(u))) { u = d; key = j.key; }
     }
-    if (u !== null) {
-      TR[f.trans](p, ease(1 - Math.abs(u)), u, tl);
+    if (u !== null && TR[key]) {
+      TR[key](p, ease(1 - Math.abs(u)), u, tl);
       on = true;
     }
   }

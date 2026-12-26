@@ -2,7 +2,7 @@
 // жақындату мен дыбыс эффектісін, астына музыка қояды. Бәрі таймлайнға жолақ болып түседі: адам әрі қарай өзі түзетеді.
 // Мұның бәрі телефонның өзінде жасалады. Мағынасына қарай сток кадр іздеу бұл жерде жоқ: оған сервер керек.
 import { t } from '../i18n.js';
-import { $, activeCuts, S, T, toast } from './core.js';
+import { $, activeCuts, S, toast } from './core.js';
 import { rebuild } from './editor.js';
 import { commit } from './history.js';
 import { applyPack, packOf } from './packs.js';
@@ -82,7 +82,6 @@ export async function autoMontage(key) {
     // 5. Музыка: дауысты баспайтындай ақырын.
     await placeSound('music', p.music, 0, 22, S.duration);
     closeTool();
-    T.lane = 'sub'; // жолақ көп: субтитр қатары ашық тұрсын
     seek(0);
     commit();
     toast(t(S.subs.lines.length ? 'am.done' : 'am.nosubs'));

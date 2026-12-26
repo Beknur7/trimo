@@ -5,10 +5,12 @@ export const $ = (id) => document.getElementById(id);
 export const PPS = 56;   // таймлайн масштабы: 1 секунд = 56 px
 // Таймлайнның қабаттары (жоғарыдан төмен): уақыт белгілері, видео жолағы (кадрлар, дауыс толқыны),
 // мәтін жолағы (бірнеше қатар болуы мүмкін), субтитр жолағы, дыбыс жолағы (музыка не эффект қосылғанда ғана шығады). Реті CapCut-тағыдай: видео үстінде, қосылатын нәрселер астында.
-export const TL = { ruler: 20, lane: 30, slim: 10, thumb: 44, wave: 20 };
+export const TL = { ruler: 20, lane: 30, thumb: 44, wave: 20 };
 export const Y_CLIP = TL.ruler;
 export const Y_WAVE = Y_CLIP + TL.thumb;
 export const Y_LANE = Y_WAVE + TL.wave + 4;
+// Таспаның экрандағы ең үлкен биіктігі (төрт жарым қатар). Қатар одан көп болса, олар кішіреймейді: таспа тігінен айналады (timeline.js).
+export const TL_MAX = Y_LANE + 4.5 * TL.lane;
 // Таймлайндағы жолақтар, жоғарыдан төмен. Мәтін, субтитр, дыбыс жолағы әрдайым тұрады (бос болса «+ қосу» жазуымен); фото мен қабат жолақтары (bands.js) бірдеңе қосылғанда ғана шығады.
 export const BAND_KINDS = ['fx', 'look', 'shade', 'bg', 'mask'];
 export const lanes = () => [...Array(textRows().n).fill('text'), 'sub', ...(S.pics.length ? ['pic'] : []), ...BAND_KINDS.filter((k) => S.bands.some((b) => b.kind === k)), 'track'];
@@ -17,22 +19,10 @@ export function tabLane() {
   if (S.tab === 'band') return (S.bands.find((b) => b.id === S.bandSel) || {}).kind || null;
   return ['text', 'sub', 'pic', 'track'].includes(S.tab) ? S.tab : null;
 }
-// Жолақтардың орны: { kind, row, y, h }. Бесеуден көп болса, соңғы ұсталған түрден басқасы жіңішке сызық болып жиналады
-// (CapCut-тағыдай), әйтпесе видео тым кішірейіп кетеді. Жіңішке жолақты басса, сол түр ашылады.
-export const LANES_MAX = 4;
+// Жолақтардың орны: { kind, row, y, h }. Бәрінің биіктігі бірдей.
 export function laneList() {
   const kinds = lanes();
-  let open = tabLane() || T.lane;
-  if (!kinds.includes(open)) open = kinds[0];
-  const out = [];
-  let y = Y_LANE, row = 0;
-  kinds.forEach((kind, i) => {
-    row = kind === kinds[i - 1] ? row + 1 : 0;
-    const h = kinds.length > LANES_MAX && kind !== open ? TL.slim : TL.lane;
-    out.push({ kind, row, y, h });
-    y += h;
-  });
-  return out;
+  return kinds.map((kind, i) => ({ kind, row: kinds.slice(0, i).filter((k) => k === kind).length, y: Y_LANE + i * TL.lane, h: TL.lane }));
 }
 // Бір уақытта тұрған мәтіндер таймлайнда бірінің астына бірі түседі (CapCut-тағыдай). Қатар мәтіннің өзінде сақталады (`row`),
 // сондықтан сүйрегенде мәтін қатардан қатарға өзі секірмейді. Қатары жоқ (жаңа) не көршісімен қабаттасқан мәтін бос қатарға түседі,
@@ -72,10 +62,11 @@ export const S = {
   look: { key: null, amount: 1, adj: { bright: 0, contrast: 0, sat: 0, warm: 0, fade: 0, vig: 0 } }, // түс: фильтр мен баптау (look.js)
   sound: { vol: 100, bass: 0, clear: 0, tight: 0, clean: 0, echo: 0, tracks: [] }, // дауыс өңдеу (voice.js) мен дыбыс жолдары (sound.js)
   trackSel: null,
-  fx: { key: null, power: 0.7, trans: null, tdur: 0.6, mask: null, msize: 0.8, bg: null, bgpow: 0.6, stab: null, spow: 0.6 }, // эффект, видеолар арасындағы өту, маска (fx.js)
+  fx: { key: null, power: 0.7, mask: null, msize: 0.8, bg: null, bgpow: 0.6, stab: null, spow: 0.6 }, // жолақ жоқ жердегі эффект, маска, фон және тұрақтандыру (fx.js)
   speed: 1, // бүкіл видеоның жылдамдығы (0.5 … 2)
   pics: [], picSel: null, // видео үстіндегі фотолар (pics.js)
   bands: [], bandSel: null, pack: null, // таймлайндағы қабат жолақтары: эффект, фильтр, градиент, фон, маска (bands.js)
+  trans: [], join: null, // түйістерге қойылған өтулер [{ at, key, dur }] мен парағы ашық тұрған түйіс (joins.js)
   subBusy: false, subJob: null, subSel: null,
   subs: {
     lines: [], words: null, edited: false,
@@ -89,7 +80,6 @@ export const T = {
   lastProg: -1,    // соңғы рет өзіміз қойған айналдыру орны
   userScrollAt: 0, // адам соңғы рет таймлайнды жылжытқан уақыт
   held: false,     // саусақ таймлайнда не тұтқада тұр
-  lane: 'text',    // соңғы ұсталған жолақтың түрі: жолақ көп болғанда осы ғана ашық тұрады
   primed: false,
   standbyAt: -2,   // күтіп тұрған ойнатқыш қойылған сәт; -1: керек емес, -2: қайта есептеу керек
   swapOk: true,

@@ -121,6 +121,7 @@ export function movePiece(a, b, p) {
     if (q && q.cut === k.cut && k.start - q.end < 1e-4) q.end = k.end; else S.layer.push(k);
   }
   S.marks = S.marks.map(f).sort((x, y) => x - y);
+  S.trans = S.trans.map((e) => ({ ...e, at: f(e.at) })); // бөліктің басындағы өту бөлікпен бірге көшеді
   S.texts = S.texts.map(rigid);
   S.bands = S.bands.map(rigid);
   const subs = S.subs;
@@ -152,6 +153,7 @@ export function insertCopy(a, b) {
   if (S.subs.words) S.subs.words = S.subs.words.map(grow);
   // Көшірме келесі кадрмен жалғасып кетпесін: соңына бөлу белгісі қойылады.
   S.marks = [...S.marks.map(sh).filter((m) => Math.abs(m - (b + len)) > 1e-3), b + len].sort((x, y) => x - y);
+  S.trans = S.trans.map((e) => ({ ...e, at: sh(e.at) }));
   compose();
   S.marks = S.marks.filter((m) => m < S.duration - 0.05);
   return b;

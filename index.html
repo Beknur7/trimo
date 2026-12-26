@@ -253,6 +253,7 @@
         <div class="blks blks-l">
           <button class="blk" id="gp-restore" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 L4 9 L8 13 M4 9 H14 A5 5 0 0 1 14 19 H9"/></svg><span data-i18n="restore">Қайтару</span></button>
           <button class="blk" id="gp-del" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M10 7 V5 H14 V7 M7 7 L8 19 H16 L17 7 M10.5 10.5 V15.5 M13.5 10.5 V15.5"/></svg><span data-i18n="clip.del">Өшіру</span></button>
+          <button class="blk" id="gp-trans" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6 L12 12 L5 18 Z M19 6 L12 12 L19 18 Z"/></svg><span data-i18n="vfx.trans">Өту</span></button>
           <button class="blk" id="gp-all" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7 H20 M9 7 V5 H15 V7 M6.5 7 L7.5 19 H16.5 L17.5 7 M9.5 11 L14.5 16 M14.5 11 L9.5 16"/></svg><span data-i18n="gap.all">Бәрін өшіру</span></button>
         </div>
       </div>
@@ -363,7 +364,6 @@
       <div class="sh-h">
         <div class="sh-tabs" id="fx-tabs" role="tablist" aria-label="Эффект" data-i18n-aria="vfx">
           <button type="button" role="tab" data-tab="fx" data-i18n="vfx">Эффект</button>
-          <button type="button" role="tab" data-tab="trans" data-i18n="vfx.trans">Өту</button>
           <button type="button" role="tab" data-tab="mask" data-i18n="vfx.mask">Маска</button>
           <button type="button" role="tab" data-tab="speed" data-i18n="vfx.speed">Жылдамдық</button>
           <button type="button" role="tab" data-tab="stab" data-i18n="vfx.stab">Тұрақтандыру</button>
@@ -416,6 +416,19 @@
       </div>
     </div>
 
+    <div class="sheet" id="sh-trans" hidden>
+      <div class="sh-h">
+        <b class="sh-t" data-i18n="tn.title">Бөліктер арасындағы өту</b>
+        <button class="pill tn-all" id="tn-all" type="button" data-i18n="tn.all">Бәріне қою</button>
+        <button class="ic ic-ok" id="tn-ok" type="button" aria-label="Дайын" data-i18n-aria="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7"/></svg></button>
+      </div>
+      <div class="chips fxs" id="tn-list" role="group" aria-label="Өту" data-i18n-aria="vfx.trans"></div>
+      <div class="range" id="tn-range">
+        <label for="tn-val" data-i18n="vfx.short">Қысқа</label>
+        <input id="tn-val" type="range" min="0" max="100" step="1" value="33">
+        <span aria-hidden="true" data-i18n="vfx.long">Ұзақ</span>
+      </div>
+    </div>
     <div class="sheet" id="sh-pack" hidden>
       <div class="sh-h">
         <b class="sh-t" data-i18n="pack">Шаблон</b>

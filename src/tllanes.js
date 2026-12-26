@@ -1,8 +1,8 @@
 // Таймлайндағы жолақтарды салу: мәтін, субтитр, фото, қабат жолақтары (эффект, фильтр, градиент, фон, маска), дыбыс.
-// Жолақтардың орны мен биіктігі core.js-тегі laneList()-тен алынады: жіңішке жолақ жазусыз сызық болып салынады.
+// Жолақтардың орны core.js-тегі laneList()-тен алынады.
 import { t } from '../i18n.js';
 import { bandLabel } from './bands.js';
-import { ctx, laneList, S, textRows, TL } from './core.js';
+import { ctx, laneList, S, textRows } from './core.js';
 import { trackName } from './sound.js';
 
 // ---------- Жолақтар ----------
@@ -13,7 +13,7 @@ export const laneAdd = { text: null, sub: null, track: null };
 const ADD = { text: 'tl.text', sub: 'tx.auto', track: 'tl.audio' };
 // Жолақтың сол жағындағы белгіше мен жолақшаның түсі (styles.css-тегі айнымалы).
 const ICON = { text: 'T', sub: '≡', pic: '▣', fx: '✦', look: '◐', shade: '▤', bg: '▧', mask: '◯', track: '♪' };
-const INK = { text: 'bar', sub: 'sub', pic: 'pic', fx: 'fxb', look: 'lkb', shade: 'shb', bg: 'bgb', mask: 'mkb' };
+const INK = { text: 'txi', sub: 'sub', pic: 'pic', fx: 'fxb', look: 'lkb', shade: 'shb', bg: 'bgb', mask: 'mkb', track: 'snd' };
 
 // Бір жолақта тұрған нәрселер, астыңғысынан үстіңгісіне қарай (басқанда да осы ретпен ізделеді).
 export function laneItems(ln, rows = textRows()) {
@@ -36,28 +36,27 @@ export function drawLanes({ t2x, x0, x1, w, C, rr }) {
   ctx.textBaseline = 'middle';
   for (const ln of laneList()) {
     const k = ln.kind;
-    const slim = ln.h < TL.lane;
-    const y = ln.y + (slim ? 2 : 1), bh = ln.h - (slim ? 4 : 3);
+    const y = ln.y + 1, bh = ln.h - 3;
     const items = laneItems(ln, rows);
     const empty = k === 'text' ? !full : !items.length;
-    ctx.globalAlpha = slim ? 0.25 : empty ? 0.75 : 0.4;
-    ctx.fillStyle = empty && !slim ? C.raise : C.line;
-    rr(x0, y, x1 - x0, bh, slim ? 3 : 5);
+    ctx.globalAlpha = empty ? 0.75 : 0.4;
+    ctx.fillStyle = empty ? C.raise : C.line;
+    rr(x0, y, x1 - x0, bh, 5);
     ctx.fill();
     ctx.globalAlpha = 1;
-    if (!slim && ln.row === 0 && x0 >= 30) {
-      // Жолақтың не екенін сол жағындағы белгіше айтады (таймлайнның басында көрінеді).
-      ctx.fillStyle = C.raise;
+    if (ln.row === 0 && x0 >= 30) {
+      // Жолақтың не екенін сол жағындағы белгіше айтады (таймлайнның басында көрінеді). Әр түрдің өз түсі бар.
+      ctx.fillStyle = C[INK[k]];
       rr(x0 - 28, y, 22, bh, 5);
       ctx.fill();
-      ctx.fillStyle = C.ink2;
+      ctx.fillStyle = C[INK[k] + '-ink'];
       ctx.font = '600 12px ' + UI_FONT;
       ctx.textAlign = 'center';
       ctx.fillText(ICON[k], x0 - 17, y + bh / 2 + 0.5);
       ctx.textAlign = 'left';
     }
     ctx.font = '600 12px ' + UI_FONT;
-    if (empty && !slim && ADD[k]) {
+    if (empty && ADD[k]) {
       // Бос жолақта не қосылатыны жазылып тұрады, сол жазуды басса қосады.
       const text = '+  ' + t(ADD[k]);
       ctx.fillStyle = C.ink3;
@@ -72,9 +71,8 @@ export function drawLanes({ t2x, x0, x1, w, C, rr }) {
       const ink = k === 'track' ? (it.kind === 'sfx' ? 'sfx' : 'snd') : INK[k];
       const bw = Math.max(8, b - a - (k === 'sub' ? 1.5 : 0));
       ctx.fillStyle = on ? C['accent-soft'] : C[ink];
-      rr(a, y, bw, bh, slim ? 3 : 5);
+      rr(a, y, bw, bh, 5);
       ctx.fill();
-      if (slim) continue;
       ctx.save();
       ctx.beginPath();
       ctx.rect(a + 4, y, Math.max(0, bw - 8), bh);

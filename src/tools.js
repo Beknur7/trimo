@@ -4,7 +4,7 @@ import {
   COLORS, family, FONTS, loadFont, loadGroup, LOOK_RESET, SIZE_MAX, SIZE_MIN, STYLES, TEMPLATES,
 } from '../text.js';
 import { makeLines } from '../subs.js';
-import { $, outDuration, S, T, tabLane } from './core.js';
+import { $, outDuration, S, T } from './core.js';
 import { buildFontUi, fillFonts, openFontGroup } from './fontpick.js';
 import { v } from './play.js';
 import { neighbour, placeClip } from './pieces.js';
@@ -21,6 +21,7 @@ import { fillShade } from './shade.js';
 import { fillPack } from './packui.js';
 import { fillSubPanel } from './subtitles.js';
 import { fillTextFx } from './textui.js';
+import { fillTrans } from './transui.js';
 
 // ---------- Құралдар ----------
 
@@ -36,7 +37,6 @@ export function refreshUi() {
   if (S.sheet === 'style' && !styleTarget()) S.sheet = null;
   if (S.sheet === 'write' && !selItem()) S.sheet = null;
   if ((S.tab === 'track' || S.tab === 'pic' || S.tab === 'band') && !selItem()) { S.tab = null; S.sheet = null; }
-  T.lane = tabLane() || T.lane; // жолақ көп болғанда соңғы ұсталған түр ашық тұрады
   $('dock').hidden = !!S.tab;
   $('p-cut').hidden = S.tab !== 'cut';
   $('p-clip').hidden = S.tab !== 'clip';
@@ -50,7 +50,7 @@ export function refreshUi() {
   $('p-band').hidden = S.tab !== 'band';
   if (S.tab === 'pic') { $('pc-cut').setAttribute('aria-pressed', String(!!selPic()?.cut)); $('pc-cut').disabled = !!selPic()?.vid; }
   // Парақтар: ашық тұрғаны ғана толтырылады.
-  const sheets = { snd: fillSounds, fx: fillFx, mix: fillMix, vol: fillVol, shade: fillShade, bg: fillBg, look: fillLook, out: fillOut, cover: fillCover, pack: fillPack };
+  const sheets = { snd: fillSounds, fx: fillFx, mix: fillMix, vol: fillVol, shade: fillShade, bg: fillBg, look: fillLook, out: fillOut, cover: fillCover, pack: fillPack, trans: fillTrans };
   for (const k in sheets) {
     $('sh-' + k).hidden = S.sheet !== k;
     if (S.sheet === k) sheets[k]();

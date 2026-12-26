@@ -1,10 +1,9 @@
-// Эффект парағы #sh-fx: қойындылары эффект, өту, маска, жылдамдық, тұрақтандыру. Эффект пен маска таймлайндағы жолақ болып қойылады (bands.js).
+// Эффект парағы #sh-fx: қойындылары эффект, маска, жылдамдық, тұрақтандыру (өту бөлек: transui.js). Эффект пен маска таймлайндағы жолақ болып қойылады (bands.js).
 import { t } from '../i18n.js';
 import { cur, put } from './bands.js';
-import { $, outTime, S, toast } from './core.js';
+import { $, S, toast } from './core.js';
 import { refreshStats } from './editor.js';
-import { EFFECTS, joins, MASKS, TRANS } from './fx.js';
-import { seek, togglePlay, v } from './play.js';
+import { EFFECTS, MASKS } from './fx.js';
 import { stabAll } from './stab.js';
 import { refreshUi } from './tools.js';
 
@@ -14,7 +13,6 @@ import { refreshUi } from './tools.js';
 
 const TABS = {
   fx: { list: EFFECTS, pre: 'ef.', band: 'fx', key: 'key', val: 'power', min: 0.1, max: 1, lo: 'sd.weak', hi: 'sd.strong' },
-  trans: { list: TRANS, pre: 'tr.', key: 'trans', val: 'tdur', min: 0.2, max: 1.4, lo: 'vfx.short', hi: 'vfx.long' },
   mask: { list: MASKS, pre: 'mk.', band: 'mask', key: 'key', val: 'size', min: 0.4, max: 1, lo: 'vfx.small', hi: 'vfx.big' },
   speed: { list: ['0.5', '0.75', '1.25', '1.5', '2'] },
   stab: { list: ['on'], pre: 'stab.', key: 'stab', val: 'spow', min: 0, max: 1, lo: 'sd.weak', hi: 'sd.strong' },
@@ -49,7 +47,7 @@ export function fillFx() {
     $('fx-lo').textContent = t(T.lo);
     $('fx-hi').textContent = t(T.hi);
   }
-  const hint = tab === 'trans' && S.segs.length < 2 ? 'vfx.hint' : tab === 'speed' ? 'vfx.speed.hint' : tab === 'stab' ? (busy >= 0 ? 'stab.run' : 'stab.hint') : null;
+  const hint = tab === 'speed' ? 'vfx.speed.hint' : tab === 'stab' ? (busy >= 0 ? 'stab.run' : 'stab.hint') : null;
   $('fx-hint').hidden = !hint;
   if (hint) $('fx-hint').textContent = t(hint).replace('{n}', Math.round(Math.max(0, busy) * 100));
 }
@@ -67,18 +65,6 @@ function runStab() {
     if (S.sheet === 'fx') fillFx();
     toast(t('stab.err'));
   });
-}
-
-// Өту таңдалғанда бірінші түйіскен жердің алдынан ойнатып көрсетеміз.
-function showJoin() {
-  const j = joins()[0];
-  if (j === undefined) return;
-  // Жіктің алдындағы пауза кесілген болуы мүмкін: дайын видеода жікке 0,8 секунд қалған жерді іздейміз.
-  const lead = S.fx.tdur / 2 + 0.5;
-  let at = j - lead;
-  for (let i = 0; i < 6 && at > 0; i++) at -= (lead - (outTime(j) - outTime(at))) * S.speed;
-  seek(Math.max(0, at));
-  if (v.paused) togglePlay();
 }
 
 export function buildFxUi() {
@@ -100,7 +86,6 @@ export function buildFxUi() {
       b.addEventListener('click', () => {
         set(name, key);
         refreshUi();
-        if (name === 'trans') showJoin();
         if (name === 'stab') runStab();
       });
       $('fx-list').appendChild(b);

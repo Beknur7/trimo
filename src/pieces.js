@@ -1,5 +1,6 @@
 // Бөліктер: бөлу, өшіру, шетінен тарту, таймлайнды басу (таңдалған жолақтың жақтауы selbar.js-те).
 import { $, activeCuts, cutAt, fmtSec, laneList, PPS, S, T, tl, TL, Y_CLIP, Y_LANE } from './core.js';
+import { bounds, keptPieces } from './joins.js';
 import { movePiece } from './clips.js';
 import { justDragged } from './dragpiece.js';
 import { paint, rebuild, resegment } from './editor.js';
@@ -8,17 +9,9 @@ import { landing, pushSeek, seek, v } from './play.js';
 import { padW } from './timeline.js';
 import { laneAdd, laneItems } from './tllanes.js';
 import { addText, clamp, dropSel, openTool, refreshUi } from './tools.js';
+import { joinAt, openJoin } from './transui.js';
 
 // ---------- Бөлу: видеоны сызық тұрған жерден бөледі, бөлікті таңдап өшіруге болады ----------
-
-// Бөліктердің шеттері: бөлу белгілері мен қосулы кесінділердің басы-соңы.
-function bounds() {
-  const b = new Set([0, S.duration]);
-  for (const m of S.marks) b.add(m);
-  for (const g of S.segs) b.add(g.t0);
-  for (const c of activeCuts()) { b.add(Math.max(0, c.start)); b.add(Math.min(S.duration, c.end)); }
-  return [...b].sort((x, y) => x - y);
-}
 
 export function pieceAt(time) {
   if (!(time >= 0 && time < S.duration) || cutAt(time)) return null;
@@ -57,14 +50,6 @@ export function deletePiece() {
 }
 
 // Таңдалған бөліктің көршісі: dir -1 сол жақтағы, 1 оң жақтағы қалатын бөлік (арадағы кесінділерден аттайды).
-// Қалатын бөліктердің бәрі, солдан оңға.
-export function keptPieces() {
-  const b = bounds();
-  const list = [];
-  for (let i = 0; i < b.length - 1; i++) if (b[i + 1] - b[i] > 0.02 && !cutAt((b[i] + b[i + 1]) / 2)) list.push({ start: b[i], end: b[i + 1] });
-  return list;
-}
-
 export function neighbour(p, dir) {
   if (!p) return null;
   const list = keptPieces();
@@ -183,7 +168,7 @@ clipEl.addEventListener('pointercancel', endClipDrag);
 export function onTimelineClick(e) {
   if (e.target.closest('#tl-sel, #tl-clip') || performance.now() - clipEndAt < 350 || justDragged()) return;
   const r = tl.getBoundingClientRect();
-  const y = e.clientY - r.top;
+  const y = e.clientY - r.top + tl.scrollTop; // таспа тігінен де айналады
   const t = (e.clientX - r.left + tl.scrollLeft - padW) / PPS;
   // Бөлік, мәтін не субтитр жолы таңдалып тұрғанда басқа жерді басса, таңдау алынады.
   const drop = () => { dropSel(); };
@@ -191,12 +176,14 @@ export function onTimelineClick(e) {
   const at = clamp(t, 0, Math.max(0, S.duration - 0.02));
   const slack = 7 / PPS;
   v.pause();
+  const j = joinAt(t, y); // екі бөліктің арасындағы батырма: өту таңдалады
+  if (j) { openJoin(j); return; }
+  if (S.sheet === 'trans') { S.sheet = null; refreshUi(); } // басқа жерді басса, өту парағы жабылады
   if (y >= Y_LANE - 2) {
     const L = laneList();
     const ln = L.find((x) => y < x.y + x.h) || L[L.length - 1];
     const kind = ln.kind;
     const list = laneItems(ln);
-    T.lane = kind; // жіңішке жолақты басса, сол түр ашылады
     const add = laneAdd[kind];
     const lx = e.clientX - r.left;
     if (add && lx >= add.x - 4 && lx <= add.x + add.w) {

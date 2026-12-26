@@ -1,8 +1,9 @@
 // Таймлайнды салу: сызғыш, видео жолағы (кадрлары thumbs.js-тен), дыбыс толқыны, кесілген жерлер. Астындағы жолақтарды tllanes.js салады.
 import { DB_MIN, HOP } from '../detect.js';
-import { $, canvas, ctx, fmt, PPS, S, tl, TL, tlh, tlIn, Y_CLIP, Y_WAVE } from './core.js';
+import { $, canvas, ctx, fmt, laneList, PPS, S, tabLane, textRows, tl, TL, TL_MAX, tlh, tlIn, Y_CLIP, Y_WAVE } from './core.js';
 import { segEnd, srcOf } from './clips.js';
-import { placeSel } from './selbar.js';
+import { joinButtons, joinOf, transOf } from './joins.js';
+import { placeSel, selItem } from './selbar.js';
 import { drawLanes } from './tllanes.js';
 export { laneAdd } from './tllanes.js'; // ескі атауы: сынақтар осы жерден оқиды
 
@@ -30,7 +31,7 @@ function stripes(color) {
 
 export function readColors() {
   const cs = getComputedStyle(document.documentElement);
-  for (const k of ['bg', 'surface', 'raise', 'stage', 'ink', 'ink2', 'ink3', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink', 'snd', 'snd-ink', 'sfx', 'sfx-ink', 'pic', 'pic-ink', 'fxb', 'fxb-ink', 'lkb', 'lkb-ink', 'shb', 'shb-ink', 'bgb', 'bgb-ink', 'mkb', 'mkb-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
+  for (const k of ['bg', 'surface', 'raise', 'stage', 'ink', 'ink2', 'ink3', 'line', 'accent', 'accent-soft', 'retake', 'retake-soft', 'bar', 'bar-ink', 'sub', 'sub-ink', 'snd', 'snd-ink', 'sfx', 'sfx-ink', 'pic', 'pic-ink', 'txi', 'txi-ink', 'fxb', 'fxb-ink', 'lkb', 'lkb-ink', 'shb', 'shb-ink', 'bgb', 'bgb-ink', 'mkb', 'mkb-ink']) C[k] = cs.getPropertyValue('--' + k).trim();
   hatch = stripes(C.accent);
   hatch2 = stripes(C.retake);
 }
@@ -40,6 +41,23 @@ export function layoutTimeline() {
   tlIn.style.width = Math.ceil(S.duration * PPS + tl.clientWidth) + 'px';
   $('tl-cover').style.left = Math.round(padW - 58) + 'px'; // обложка батырмасы бірінші клиптің алдында
   placeSel();
+}
+
+// Қатар көп болса таспа тігінен айналады. Бірдеңе таңдалғанда оның қатары көрінетін жерге келтіріледі (бір рет: әрі қарай адам өзі айналдырады).
+let shown = '';
+function reveal() {
+  const it = selItem();
+  const key = S.tab + ':' + (it ? it.id : S.piece ? S.piece.start : '');
+  if (key === shown) return;
+  shown = key;
+  if (S.tab === 'clip' || S.tab === 'gap') { tl.scrollTop = 0; return; }
+  if (!it) return;
+  const kind = tabLane(), row = S.tab === 'text' ? textRows().of[it.id] : 0;
+  const ln = laneList().find((x) => x.kind === kind && x.row === row);
+  if (!ln) return;
+  // Қатар көрінбей тұрса, ол сыятындай ең аз айналдырамыз: видео жолағы мүмкіндігінше көрініп тұрсын.
+  const want = Math.max(0, ln.y + ln.h + 4 - tl.clientHeight);
+  if (ln.y - 2 < tl.scrollTop || want > tl.scrollTop) tl.scrollTop = want;
 }
 
 function rr(x, y, w, h, r) {
@@ -58,9 +76,11 @@ export function draw() {
     canvas.height = Math.round(TLH * dpr);
     canvas.style.width = w + 'px';
     canvas.style.height = TLH + 'px';
-    tl.parentElement.style.height = TLH + 'px'; // дыбыс жолағы шыққанда таймлайн биіктейді
+    tlIn.style.height = TLH + 'px';
+    tl.parentElement.style.height = Math.min(TLH, TL_MAX) + 'px'; // қатар қосылғанда таспа биіктейді, шегінен асса тігінен айналады
     layoutTimeline();
   }
+  reveal();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, TLH);
 
@@ -162,4 +182,35 @@ export function draw() {
     if (x > x0 && x < x1) ctx.fillRect(x - 1, Y_CLIP, 2, clipH);
   }
   ctx.restore();
+
+  // Түйіс батырмалары: екі бөлік түйіскен жерде тұрады, басса өту таңдалады (transui.js). Өтуі бары қызғылт, жоғы ақ.
+  const open = S.sheet === 'trans' ? joinOf(S.join) : null;
+  const jy = Y_CLIP + TL.thumb / 2;
+  for (const j of joinButtons()) {
+    const x = t2x((j.a + j.b) / 2);
+    if (x < -12 || x > w + 12) continue;
+    const set = !!transOf(j);
+    if (open && open.b === j.b) {
+      // Парағы ашық тұрған түйіс: батырманың айналасында жиек (ақ батырмада қызғылт, қызғылт батырмада ақ).
+      ctx.fillStyle = set ? '#fff' : C.accent;
+      rr(x - 11, jy - 11, 22, 22, 7);
+      ctx.fill();
+    }
+    ctx.fillStyle = set ? C.accent : '#fff';
+    rr(x - 8.5, jy - 8.5, 17, 17, 5);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0, 0, 0, .55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = set ? '#fff' : '#1b1b1e';
+    ctx.beginPath();
+    if (set) {
+      // Өту белгісі: бір-біріне қараған екі үшбұрыш.
+      ctx.moveTo(x - 5, jy - 4.5); ctx.lineTo(x, jy); ctx.lineTo(x - 5, jy + 4.5);
+      ctx.moveTo(x + 5, jy - 4.5); ctx.lineTo(x, jy); ctx.lineTo(x + 5, jy + 4.5);
+    } else {
+      ctx.rect(x - 1, jy - 4.5, 2, 9);
+    }
+    ctx.fill();
+  }
 }

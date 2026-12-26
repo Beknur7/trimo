@@ -2,7 +2,8 @@
 import { $, PPS, T, tl, Y_CLIP, Y_LANE } from './core.js';
 import { movePiece } from './clips.js';
 import { resegment } from './editor.js';
-import { keptPieces, pieceAt, showPiece } from './pieces.js';
+import { keptPieces } from './joins.js';
+import { pieceAt, showPiece } from './pieces.js';
 import { seek, v } from './play.js';
 import { padW } from './timeline.js';
 
@@ -27,7 +28,7 @@ function cancelPress() {
 export function onPiecePress(e) {
   cancelPress();
   if (pieceDrag || e.target.closest('#tl-sel, #tl-clip') || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  const y = e.clientY - tl.getBoundingClientRect().top;
+  const y = e.clientY - tl.getBoundingClientRect().top + tl.scrollTop;
   if (y < Y_CLIP || y >= Y_LANE - 2) return;
   const p = pieceAt(timeAt(e.clientX));
   if (!p || keptPieces().length < 2) return;

@@ -49,6 +49,7 @@ export function dropRange(a, b) {
   });
   for (const k of ['pauses', 'retakes', 'layer']) S[k] = S[k].map(span).filter(live(0.02));
   S.marks = S.marks.filter((m) => m <= a || m >= b).map(f).filter((m, i, all) => all.findIndex((x) => Math.abs(x - m) < 0.004) === i);
+  S.trans = S.trans.map((e) => ({ ...e, at: f(e.at) })); // қызыл жердегі өту жаңа жікке түседі
   for (const k of ['texts', 'bands', 'pics']) S[k] = S[k].map(span).filter(live(0.05));
   S.sound.tracks = S.sound.tracks.map(span).filter(live(0.05));
   const subs = S.subs;

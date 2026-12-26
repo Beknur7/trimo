@@ -16,9 +16,11 @@
   --stage: #000000;
   --retake: #5AC8D8;
   --retake-soft: #173A3E;
-  /* Таймлайндағы жолақтар: мәтін сұр, субтитр жылы қоңыр. */
+  /* Таймлайндағы жолақтар: әр түрдің өз түсі бар (мәтін қызғылт, субтитр жылы қоңыр, дыбыс жасыл…). */
   --bar: #2A2A2E;
   --bar-ink: #E9E9EC;
+  --txi: #47202F;
+  --txi-ink: #FFBFD3;
   --sub: #3A2A22;
   --sub-ink: #FFC9B8;
   --snd: #17352F;
@@ -259,8 +261,8 @@ button.chip:active { background: var(--raise); }
 .pill { min-height: 28px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line2); background: transparent; color: var(--ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .pill:active { background: var(--raise); }
 
-.tlw { position: relative; flex: none; height: 152px; border-top: 1px solid var(--line); }
-.tl { -webkit-touch-callout: none; -webkit-user-select: none; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; cursor: grab; }
+.tlw { position: relative; flex: none; height: 152px; border-top: 1px solid var(--line); overflow: hidden; }
+.tl { -webkit-touch-callout: none; -webkit-user-select: none; height: 100%; overflow-x: auto; overflow-y: auto; scrollbar-width: none; touch-action: pan-x pan-y; overscroll-behavior: contain; cursor: grab; }
 .tl::-webkit-scrollbar { display: none; }
 .tl-in { position: relative; height: 100%; }
 .tl canvas { position: sticky; left: 0; display: block; height: 100%; }
@@ -514,6 +516,9 @@ label.blk { cursor: pointer; }
 
 /* Эффект парағы. */
 .fxs { margin-top: 10px; margin-bottom: 12px; }
+/* Өту парағы аласа болуы керек: үстінде таспадағы түйіс батырмалары көрініп тұрады. */
+.tn-all { flex: none; margin-right: 6px; }
+.tn-all[hidden] { display: none; }
 .chips.fxs button { min-height: 40px; font-size: 13px; padding: 0 13px; }
 #fx-hint { margin: 8px 0 0; }
 

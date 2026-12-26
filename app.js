@@ -20,6 +20,7 @@ import {
 } from './src/tools.js';
 import { clearSubs, removeLine, runSubs, stepSub, stopSubs } from './src/subtitles.js';
 import { buildGapUi } from './src/gap.js';
+import { buildTransUi } from './src/transui.js';
 import { buildLayerUi } from './src/layerui.js';
 import { buildOutUi, ensureFollow } from './src/outui.js';
 import { buildPackUi, packAfterOpen } from './src/packui.js';
@@ -61,8 +62,12 @@ for (const el of [v, vb]) {
 
 // Таймлайнды саусақпен жылжытқанда сызық астындағы кадр көрінеді.
 tl.addEventListener('click', onTimelineClick);
+let lastX = -1;
 tl.addEventListener('scroll', () => {
   const x = tl.scrollLeft;
+  $('tl-add').style.marginTop = -tl.scrollTop + 'px'; // «+» батырмасы видео жолағымен бірге жоғары кетеді
+  if (x === lastX) return; // таспа тек тігінен айналды
+  lastX = x;
   if (!tl.clientWidth || (T.lastProg >= 0 && Math.abs(x - T.lastProg) < 1)) return; // таймлайн жасырулы (толық экран) не өзіміз жылжыттық
   T.userScrollAt = performance.now();
   if (!v.paused) v.pause();
@@ -147,6 +152,7 @@ $('sb-clear').addEventListener('click', () => { clearSubs(); S.tab = 'text'; ref
 // Қабат, фильтр, эффект, фото және таймлайндағы қабат жолақтары: байлауы layerui.js-те.
 buildLayerUi();
 buildGapUi();
+buildTransUi();
 buildOutUi();
 buildCoverUi();
 // Дыбыс: музыка, эффект, өз файлың, дауыс өңдеу; таңдалған дыбыс жолының құралдары.

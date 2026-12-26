@@ -42,6 +42,8 @@ export function startEditor() {
   S.bands = [];
   S.bandSel = null;
   S.pack = null;
+  S.trans = [];
+  S.join = null;
   S.speed = 1;
   S.pics = [];
   S.picSel = null;

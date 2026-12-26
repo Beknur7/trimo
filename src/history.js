@@ -20,7 +20,7 @@ function takeSnap() {
     key: JSON.stringify({
       segs: S.segs.map((g) => [g.src, g.in, g.out]),
       layer: S.layer, marks: S.marks, pauses: S.pauses, retakes: S.retakes, useRetakes: S.useRetakes, strength: S.strength,
-      texts: S.texts, subs: { lines, words, edited, timed, style }, shade: S.shade, look: S.look, sound: S.sound, pics: S.pics, bands: S.bands, fx: S.fx, speed: S.speed, fmt: S.fmt, pack: S.pack,
+      texts: S.texts, subs: { lines, words, edited, timed, style }, shade: S.shade, look: S.look, sound: S.sound, pics: S.pics, bands: S.bands, fx: S.fx, speed: S.speed, fmt: S.fmt, pack: S.pack, trans: S.trans,
     }),
     sel: S.sel, subSel: S.subSel,
   };
@@ -70,6 +70,9 @@ function applySnap(snap) {
   S.fx = d.fx;
   S.bands = d.bands || [];
   S.pack = d.pack || null;
+  // Ескі жобада өту бүкіл видеоға ортақ еді (fx.trans): видеолардың жігіне көшіреміз.
+  S.trans = d.trans || (d.fx.trans ? S.segs.slice(1).filter((g, i) => g.src !== S.segs[i].src || g.in < S.segs[i].out - 1e-3).map((g) => ({ at: g.t0, key: d.fx.trans, dur: d.fx.tdur || 0.6 })) : []);
+  S.join = null;
   if (S.tab === 'band' && !S.bands.some((b) => b.id === S.bandSel)) S.tab = null;
   S.speed = d.speed;
   S.fmt = d.fmt || null;
