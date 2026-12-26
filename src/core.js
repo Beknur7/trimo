@@ -19,7 +19,7 @@ export function tabLane() {
 }
 // Жолақтардың орны: { kind, row, y, h }. Бесеуден көп болса, соңғы ұсталған түрден басқасы жіңішке сызық болып жиналады
 // (CapCut-тағыдай), әйтпесе видео тым кішірейіп кетеді. Жіңішке жолақты басса, сол түр ашылады.
-export const LANES_MAX = 5;
+export const LANES_MAX = 4;
 export function laneList() {
   const kinds = lanes();
   let open = tabLane() || T.lane;
