@@ -22,11 +22,12 @@ async function readSource(file, onProgress) {
     const vt = await input.getPrimaryVideoTrack();
     const at = await input.getPrimaryAudioTrack();
     if (!vt) throw new UserError(t('err.novideo'));
-    if (!at) throw new UserError(t('err.noaudio'));
-    if (!(await at.canDecode())) throw new UserError(t('err.audiofmt'));
-
+    // Дыбысы жоқ (не дыбысын осы браузер оқи алмайтын) видео да ашылады: пауза ізделмейді, сақтағанда оның тұсы тыныш болады.
+    const silent = !at || !(await at.canDecode());
     const duration = await input.computeDuration();
-    const { db, pcm } = await readEnvelope(at, duration, onProgress);
+    const { db, pcm } = silent
+      ? { db: new Float32Array(Math.max(1, Math.ceil(duration / HOP))).fill(DB_MIN), pcm: new Float32Array(Math.ceil(duration * SR)) }
+      : await readEnvelope(at, duration, onProgress);
     const levels = analyzeLevels(db);
     let retakes = [];
     try {
@@ -37,7 +38,7 @@ async function readSource(file, onProgress) {
     return {
       id: nextSrc++, file, name: file.name || t('video'), url: URL.createObjectURL(file),
       duration, width: vt.displayWidth, height: vt.displayHeight, db, pcm, levels, retakes,
-      sampleRate: at.sampleRate, channels: at.numberOfChannels,
+      sampleRate: silent ? 48000 : at.sampleRate, channels: silent ? 2 : at.numberOfChannels, silent, lostAudio: silent && !!at,
       canDecode: await vt.canDecode(), thumbs: [], thumbNext: 0,
     };
   } finally {
@@ -59,6 +60,7 @@ export async function openFile(file) {
     S.canDecodeVideo = src.canDecode;
     newProject(src);
     startEditor();
+    if (src.silent) toast(t(src.lostAudio ? 'open.lost' : 'open.silent'));
   } catch (e) {
     console.error(e);
     show('home');
@@ -115,6 +117,7 @@ export async function addFile(file) {
     seek(at + 0.001);
     buildThumbs();
     commit();
+    if (src.silent) toast(t(src.lostAudio ? 'open.lost' : 'open.silent'));
   } catch (e) {
     console.error(e);
     show('editor');

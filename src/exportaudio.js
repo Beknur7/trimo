@@ -39,7 +39,8 @@ export async function writeAudio(runs, tracks, audioSource, sr, ch, signal, spee
     const begin = outFrames;
     const fadeIn = ri > 0 || run.in > 0.001;
     const fadeOut = ri < runs.length - 1 || run.end < run.src.duration - 0.001;
-    for await (const sample of new AudioSampleSink(at).samples(run.in, run.end)) {
+    // Дыбысы жоқ видеоның тұсы тыныштықпен толады (төмендегі emit).
+    if (at && !run.src.silent) for await (const sample of new AudioSampleSink(at).samples(run.in, run.end)) {
       if (signal.aborted) { sample.close(); throw abortError(); }
       const data = fitAudio(sample, run, sr, ch, stop - outFrames);
       sample.close();

@@ -26,6 +26,7 @@ const D = {
     'err.noaudio': 'Бұл видеода дыбыс жоқ, сондықтан паузаны таба алмаймын.',
     'err.audiofmt': 'Бұл видеоның дыбыс форматын осы браузер аша алмады.',
     'err.open': 'Видеоны аша алмадым. Басқа файлмен көр.',
+    'open.silent': 'Бұл видеода дыбыс жоқ: пауза ізделмейді.', 'open.lost': 'Бұл видеоның дыбысын осы браузер оқи алмады: дыбыссыз ашылды.',
 
     'back': 'Жабу',
     'save': 'Сақтау',
@@ -221,6 +222,7 @@ const D = {
     'err.noaudio': 'В этом видео нет звука, поэтому паузы найти не получится.',
     'err.audiofmt': 'Этот браузер не смог открыть звук в видео.',
     'err.open': 'Не получилось открыть видео. Попробуй другой файл.',
+    'open.silent': 'В этом видео нет звука: паузы искать не буду.', 'open.lost': 'Этот браузер не смог прочитать звук видео: открыто без звука.',
 
     'back': 'Закрыть',
     'save': 'Сохранить',
@@ -416,6 +418,7 @@ const D = {
     'err.noaudio': 'This video has no sound, so there are no pauses to find.',
     'err.audiofmt': 'This browser could not open the audio in this video.',
     'err.open': 'Could not open the video. Try another file.',
+    'open.silent': 'This video has no sound: pauses will not be searched.', 'open.lost': 'This browser could not read the sound of this video: opened without sound.',
 
     'back': 'Close',
     'save': 'Export',
