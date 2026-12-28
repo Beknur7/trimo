@@ -1,8 +1,10 @@
 // Мәтін қаріптері: тізімі, жүктеу, canvas-қа арналған жазылуы. text.js осыны қайта экспорттайды.
-// group: қаріп таңдағыштағы блогы. top: жиі қолданылатындар, 24 қаріп (қазақ әріптері толық); қалғандарында 15-тен;
-// kz: қазақ әріптері толық; ru: орысша бар, қазақ әріптері жоқ; it: курсив (қазақ әріптері толық); en: тек латын.
-// Файлдары fonts/t/<key>.woff2, C:\\hf\\trimo-build ішіндегі fonts.py, fonts2.py, fonts3.py, fonts4.py жасайды.
-export const FONT_GROUPS = ['top', 'kz', 'ru', 'it', 'en'];
+// group: қаріп таңдағыштағы блогы. top: жиі қолданылатындар (24); kz: қазақша жазатын әртүрлі қаріп; bold: жуан, тақырыпқа;
+// thin: жіңішке, нәзік; it: курсив. Осы бесеуінде қазақ әріптері толық. ru: орысша блогы; en: тек латын.
+// ru: true — қаріп өз блогынан бөлек «Орысша» блогында да көрінеді. Блогы ru, белгісі жоқ қаріптер қазақша жазбайды.
+// file: басқа кілттің файлын қолданады (айнымалы қаріптің басқа салмағы). Файлдары fonts/t/<key>.woff2,
+// C:\\hf\\trimo-build ішіндегі fonts.py … fonts5.py жасайды; make_kz.py орысша қаріпке қазақ әріптерін құрастырып қосады.
+export const FONT_GROUPS = ['top', 'kz', 'bold', 'thin', 'it', 'ru', 'en'];
 export const FONTS = [
   { key: 'montserrat', name: 'Montserrat', weight: 800, group: 'top' },
   { key: 'montblack', name: 'Montserrat Black', weight: 900, group: 'top' },
@@ -43,19 +45,43 @@ export const FONTS = [
   { key: 'prata', name: 'Prata', weight: 400, group: 'kz' },
   { key: 'badscript', name: 'Bad Script', weight: 400, group: 'kz' },
   { key: 'kurale', name: 'Kurale', weight: 400, group: 'kz' },
-  { key: 'manrope', name: 'Manrope', weight: 700, group: 'ru' },
-  { key: 'unbounded', name: 'Unbounded', weight: 600, group: 'ru' },
+  { key: 'manrope', name: 'Manrope', weight: 700, group: 'kz', ru: true },
+  { key: 'neucha', name: 'Neucha', weight: 400, group: 'kz', ru: true },
+  { key: 'bonanova', name: 'Bona Nova', weight: 400, group: 'kz', ru: true },
+  { key: 'vollkorn', name: 'Vollkorn', weight: 700, group: 'kz' },
+  { key: 'ptserif', name: 'PT Serif', weight: 400, group: 'kz' },
+  { key: 'unbounded', name: 'Unbounded', weight: 600, group: 'bold', ru: true },
+  { key: 'unboundedblack', name: 'Unbounded Black', weight: 900, group: 'bold' },
+  { key: 'dela', name: 'Dela Gothic', weight: 400, group: 'bold', ru: true },
+  { key: 'alumni', name: 'Alumni Sans', weight: 600, group: 'bold', ru: true },
+  { key: 'alumniblack', name: 'Alumni Black', weight: 900, group: 'bold' },
+  { key: 'robotocondblack', name: 'Roboto Cond Black', weight: 900, group: 'bold' },
+  { key: 'opensanscond', name: 'Open Sans Cond', weight: 800, group: 'bold' },
+  { key: 'plexcond', name: 'Plex Condensed', weight: 700, group: 'bold' },
+  { key: 'oswaldbold', name: 'Oswald Bold', weight: 700, group: 'bold' },
+  { key: 'golosblack', name: 'Golos Black', weight: 900, group: 'bold' },
+  { key: 'onestblack', name: 'Onest Black', weight: 900, group: 'bold' },
+  { key: 'ralewayblack', name: 'Raleway Black', weight: 900, group: 'bold' },
+  { key: 'exo2black', name: 'Exo 2 Black', weight: 900, group: 'bold' },
+  { key: 'sourcesansblack', name: 'Source Sans Black', weight: 900, group: 'bold' },
+  { key: 'playfairblack', file: 'playfair', name: 'Playfair Black', weight: 900, range: '400 900', group: 'bold' },
+  { key: 'robotoslabblack', name: 'Roboto Slab Black', weight: 900, group: 'bold' },
+  { key: 'alegreyablack', name: 'Alegreya Black', weight: 900, group: 'bold' },
+  { key: 'bonanovabold', name: 'Bona Nova Bold', weight: 700, group: 'bold' },
+  { key: 'montlight', name: 'Montserrat Light', weight: 300, group: 'thin' },
+  { key: 'interlight', name: 'Inter Light', weight: 300, group: 'thin' },
+  { key: 'ralewaylight', name: 'Raleway Light', weight: 300, group: 'thin' },
+  { key: 'oswaldlight', name: 'Oswald Light', weight: 300, group: 'thin' },
+  { key: 'comfortaalight', file: 'comfortaa', name: 'Comfortaa Light', weight: 300, range: '300 700', group: 'thin' },
+  { key: 'robotoslablight', name: 'Roboto Slab Light', weight: 300, group: 'thin' },
+  { key: 'cormorantlight', name: 'Cormorant Light', weight: 300, group: 'thin' },
+  { key: 'amatic', name: 'Amatic SC', weight: 700, group: 'thin', ru: true },
   { key: 'russo', name: 'Russo One', weight: 400, group: 'ru' },
-  { key: 'dela', name: 'Dela Gothic', weight: 400, group: 'ru' },
   { key: 'tenor', name: 'Tenor Sans', weight: 400, group: 'ru' },
-  { key: 'alumni', name: 'Alumni Sans', weight: 600, group: 'ru' },
   { key: 'kelly', name: 'Kelly Slab', weight: 400, group: 'ru' },
   { key: 'oranienbaum', name: 'Oranienbaum', weight: 400, group: 'ru' },
-  { key: 'bonanova', name: 'Bona Nova', weight: 400, group: 'ru' },
-  { key: 'bonanova-i', name: 'Bona Nova', weight: 400, group: 'ru' },
+  { key: 'bonanova-i', name: 'Bona Nova Italic', weight: 400, group: 'ru' },
   { key: 'marck', name: 'Marck Script', weight: 400, group: 'ru' },
-  { key: 'neucha', name: 'Neucha', weight: 400, group: 'ru' },
-  { key: 'amatic', name: 'Amatic SC', weight: 700, group: 'ru' },
   { key: 'pattaya', name: 'Pattaya', weight: 400, group: 'ru' },
   { key: 'greatvibes', name: 'Great Vibes', weight: 400, group: 'ru' },
   { key: 'montserrat-i', name: 'Montserrat', weight: 700, group: 'it' },
@@ -102,7 +128,7 @@ export function loadFont(key) {
   const f = byKey.get(key);
   if (!f) return Promise.resolve();
   if (!loading.has(key)) {
-    const face = new FontFace(family(key), `url(fonts/t/${key}.woff2) format("woff2")`, { weight: f.range || String(f.weight), display: 'swap' });
+    const face = new FontFace(family(key), `url(fonts/t/${f.file || key}.woff2) format("woff2")`, { weight: f.range || String(f.weight), display: 'swap' });
     const p = face.load().then((loaded) => { document.fonts.add(loaded); }).catch((e) => {
       loading.delete(key);
       throw e;
@@ -111,7 +137,9 @@ export function loadFont(key) {
   }
   return loading.get(key);
 }
-// Бір блоктың қаріптері: блок ашылғанда ғана жүктеледі, сонда 75 файл бірден тартылмайды.
+// Қаріп осы блокта көрсетіле ме.
+export const inGroup = (f, group) => f.group === group || (group === 'ru' && !!f.ru);
+// Бір блоктың қаріптері: блок ашылғанда ғана жүктеледі, сонда жүзден аса файл бірден тартылмайды.
 export function loadGroup(group) {
-  return Promise.allSettled(FONTS.filter((f) => f.group === group).map((f) => loadFont(f.key)));
+  return Promise.allSettled(FONTS.filter((f) => inGroup(f, group)).map((f) => loadFont(f.key)));
 }

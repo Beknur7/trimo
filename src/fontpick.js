@@ -1,6 +1,6 @@
 // Мәтін қарпін таңдау: қаріптер блоктарға бөлінген, астында «барлық мәтінге қою» белгісі.
 import { t } from '../i18n.js';
-import { family, FONT_GROUPS, FONTS, loadFont, loadGroup } from '../text.js';
+import { family, FONT_GROUPS, FONTS, inGroup, loadFont, loadGroup } from '../text.js';
 import { $, S } from './core.js';
 import { fillStyle, styleTarget } from './tools.js';
 
@@ -9,7 +9,10 @@ import { fillStyle, styleTarget } from './tools.js';
 // Белгіні алып тастаған мәтін жеке қалады, оның қарпі тек өзіне қойылады.
 
 let group = 'top';
-const NOTES = new Set(['ru', 'en']); // бұл блоктардың қаріптері қазақша жазбайды, астында ескерту тұрады
+const NOTES = new Set(['ru', 'en']); // бұл блоктарда қазақша жазбайтын қаріптер бар, астында ескерту тұрады
+const byKey = new Map(FONTS.map((f) => [f.key, f]));
+// «Орысша» блогында қазақша жазбайтындары: блогы ru, өзі басқа блокқа кірмейді.
+const RU_ONLY = FONTS.filter((f) => f.group === 'ru').map((f) => f.name).filter((n, i, l) => l.indexOf(n) === i).join(', ');
 const isText = (it) => S.texts.includes(it);
 
 function setFont(it, key) {
@@ -62,12 +65,16 @@ export function fillFonts(it) {
   loadGroup(group);
   for (const b of $('st-fgroups').children) b.setAttribute('aria-pressed', String(b.dataset.key === group));
   for (const b of $('st-fonts').children) {
-    b.hidden = b.dataset.group !== group;
+    b.hidden = !inGroup(byKey.get(b.dataset.key), group);
     b.setAttribute('aria-pressed', String(b.dataset.key === it.font));
   }
   const note = $('st-fnote');
   note.hidden = !NOTES.has(group);
-  if (!note.hidden) { note.dataset.i18n = `fg.${group}.note`; note.textContent = t(note.dataset.i18n); }
+  if (!note.hidden) {
+    // Орысша блогының ескертуі қаріптердің атын қоса жазады, сондықтан аудармашы оны өзі жаңартпайды.
+    delete note.dataset.i18n;
+    note.textContent = t(`fg.${group}.note`) + (group === 'ru' ? ' ' + RU_ONLY + '.' : '');
+  }
   $('st-all-row').hidden = !isText(it) || S.texts.length < 2;
   $('st-all').checked = !it.solo;
 }

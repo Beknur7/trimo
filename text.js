@@ -4,7 +4,7 @@
 import { animOf } from './textanim.js';
 import { cssFont } from './textfonts.js';
 
-export { cssFont, family, FONT_GROUPS, FONTS, loadFont, loadGroup } from './textfonts.js';
+export { cssFont, family, FONT_GROUPS, FONTS, inGroup, loadFont, loadGroup } from './textfonts.js';
 import { keyed } from './keys.js';
 
 export const COLORS = ['#FFFFFF', '#111111', '#FFD400', '#F0553A', '#B7F34A', '#4CC3FF', '#FF5FA2'];
