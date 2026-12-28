@@ -124,6 +124,9 @@ const D = {
     'tx.style': 'Түрі',
     'tx.del': 'Жою',
     'tx.delall': 'Бәрін жою',
+    'su.btn': 'Тек сенімді', 'su.on': 'Қосылды: келесі тануда күмәнді сөздер жасырылады.', 'su.off': 'Өшірілді: келесі тануда сөздің бәрі көрсетіледі.',
+    'su.hid': '{n} күмәнді сөз жасырылды', 'su.shown': '{n} күмәнді сөз қайтарылды', 'su.edited': 'Жолдарды қолмен түзеткенсің: бұл келесі тануда қолданылады.',
+    'su.done': '{n} күмәнді сөз жасырылды. Қайтару: субтитрді басып, «Тек сенімді» батырмасын өшір.', 'su.kept': 'Күмәнді сөз: {n}. Жасыру үшін субтитрді басып, «Тек сенімді» батырмасын қос.',
     'tx.new': 'Мәтін',
 
     'sb.go': 'Бастау',
@@ -326,6 +329,9 @@ const D = {
     'tx.style': 'Стиль',
     'tx.del': 'Удалить',
     'tx.delall': 'Удалить все',
+    'su.btn': 'Только точные', 'su.on': 'Включено: при следующем распознавании сомнительные слова скроются.', 'su.off': 'Выключено: при следующем распознавании покажутся все слова.',
+    'su.hid': 'Скрыто сомнительных слов: {n}', 'su.shown': 'Возвращено сомнительных слов: {n}', 'su.edited': 'Строки уже исправлены вручную: применится при следующем распознавании.',
+    'su.done': 'Скрыто сомнительных слов: {n}. Вернуть: нажми на субтитр и выключи «Только точные».', 'su.kept': 'Сомнительных слов: {n}. Скрыть: нажми на субтитр и включи «Только точные».',
     'tx.new': 'Текст',
 
     'sb.go': 'Начать',
@@ -528,6 +534,9 @@ const D = {
     'tx.style': 'Style',
     'tx.del': 'Delete',
     'tx.delall': 'Delete all',
+    'su.btn': 'Sure only', 'su.on': 'On: the next recognition will hide doubtful words.', 'su.off': 'Off: the next recognition will show every word.',
+    'su.hid': 'Doubtful words hidden: {n}', 'su.shown': 'Doubtful words restored: {n}', 'su.edited': 'You edited the lines by hand: this applies to the next recognition.',
+    'su.done': 'Doubtful words hidden: {n}. To restore: tap a subtitle and turn off Sure only.', 'su.kept': 'Doubtful words: {n}. To hide: tap a subtitle and turn on Sure only.',
     'tx.new': 'Text',
 
     'sb.go': 'Start',

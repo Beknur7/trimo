@@ -3,7 +3,7 @@ import { t } from '../i18n.js';
 import {
   COLORS, family, FONTS, loadFont, loadGroup, LOOK_RESET, SIZE_MAX, SIZE_MIN, STYLES, TEMPLATES,
 } from '../text.js';
-import { makeLines } from '../subs.js';
+import { makeLines, sureWords } from '../subs.js';
 import { $, outDuration, S, T } from './core.js';
 import { buildFontUi, fillFonts, openFontGroup } from './fontpick.js';
 import { v } from './play.js';
@@ -192,7 +192,7 @@ export function applyTpl(it, tp) {
 }
 
 export function setLines(opts) {
-  S.subs.lines = makeLines(S.subs.words, opts).map((l) => ({ ...l, id: S.nextId++ }));
+  S.subs.lines = makeLines(sureWords(S.subs.words, S.sure), opts).map((l) => ({ ...l, id: S.nextId++ }));
   S.subSel = null;
   fillSubPanel();
   placeSel();

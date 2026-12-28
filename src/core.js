@@ -68,6 +68,7 @@ export const S = {
   bands: [], bandSel: null, pack: null, // таймлайндағы қабат жолақтары: эффект, фильтр, градиент, фон, маска (bands.js)
   trans: [], join: null, // түйістерге қойылған өтулер [{ at, key, dur }] мен парағы ашық тұрған түйіс (joins.js)
   subBusy: false, subJob: null, subSel: null,
+  sure: true, // авто субтитрде күмәнді сөздер жасырыла ма (sure.js; монтаж күйі емес, тарихқа кірмейді)
   subs: {
     lines: [], words: null, edited: false,
     style: { font: 'jostkz', size: 0.063, color: '#FFFFFF', style: 'shadow', track: -0.035, edge: true, upper: false, bg: null, tpl: 'top', x: 0.5, y: 0.724 },

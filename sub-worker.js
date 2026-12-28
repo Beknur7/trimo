@@ -160,14 +160,50 @@ async function load() {
   return asr;
 }
 
+// Әр қадамда модель таңдаған токеннің ықтималдығын жазып отырады: сөздің сенімділігі содан шығады.
+let Probe = null;
+function probeFor(mod) {
+  Probe = Probe || class extends mod.LogitsProcessor {
+    constructor() { super(); this.p = []; }
+    _call(ids, logits) {
+      const row = logits.data;
+      let m = -Infinity, sum = 0;
+      for (let i = 0; i < row.length; i++) if (row[i] > m) m = row[i];
+      for (let i = 0; i < row.length; i++) sum += Math.exp(row[i] - m);
+      this.p.push(1 / sum); // ең ықтимал токеннің үлесі: модель соны таңдайды
+      return logits;
+    }
+  };
+  const probe = new Probe();
+  const list = new mod.LogitsProcessorList();
+  list.push(probe);
+  return { probe, list };
+}
+// Сөздің сенімділігі: оны құраған токендердің ең әлсізі. Сөздерге бөлу кітапхананікімен бірдей шықса ғана қойылады.
+function addTrust(model, words, seq, skip, eos, steps) {
+  const off = seq.length - steps.length;
+  const groups = [];
+  for (let i = skip; i < seq.length; i++) {
+    const id = Number(seq[i]);
+    if (id >= eos) continue;
+    const p = steps[i - off] ?? 1;
+    if (!groups.length || model.tokenizer.decode([id]).startsWith(' ')) groups.push(p);
+    else groups[groups.length - 1] = Math.min(groups[groups.length - 1], p);
+  }
+  if (groups.length === words.length) words.forEach((w, i) => { w.p = Math.round(groups[i] * 1000) / 1000; });
+}
+
 // Бір бөлікті таниды. Мүмкін болса, әр сөздің уақытын да алады: сонда субтитр сөзбен дәл келеді.
 let stamps = true;
+let trustOk = true;
 async function recognise(model, audio) {
   if (stamps) {
     try {
       const fe = model.processor.feature_extractor.config;
       const { input_features } = await model.processor(audio);
+      const trust = trustOk ? await lib().then(probeFor).catch(() => null) : null;
       const d = await model.model.generate({
+        ...(trust ? { logits_processor: trust.list } : {}),
         inputs: input_features, language: 'kazakh', task: 'transcribe', max_new_tokens: 200,
         return_token_timestamps: true, num_frames: Math.floor(audio.length / fe.hop_length),
       });
@@ -180,8 +216,15 @@ async function recognise(model, audio) {
         stride: [audio.length / 16000, 0, 0],
       }], { time_precision: 0.02, return_timestamps: 'word', force_full_sequences: false });
       const words = (extra?.chunks || []).map((c) => ({ text: c.text, start: c.timestamp[0], end: c.timestamp[1] }));
+      if (trust) addTrust(model, words, seq, skip, eos, trust.probe.p);
       return { text: text || '', words };
     } catch (e) {
+      // Сенімділік есебі кедергі болса, алдымен онсыз қайталаймыз: сөз уақыты бірге жоғалмасын.
+      if (trustOk) {
+        trustOk = false;
+        postMessage({ type: 'note', message: 'trust: ' + String(e?.message || e) });
+        return recognise(model, audio);
+      }
       // Уақыт алу іске аспаса, тек мәтінмен жалғастырамыз: уақытты қосымша өзі шамалайды.
       stamps = false;
       postMessage({ type: 'note', message: 'stamps: ' + String(e?.message || e) });

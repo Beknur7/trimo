@@ -549,6 +549,9 @@ label.blk { cursor: pointer; }
 
 /* Қосулы тұрған құрал (мысалы, фотоның «Фонсыз» батырмасы). */
 .blk[aria-pressed="true"] { color: var(--accent); }
+/* «Тек сенімді» субтитр таңдалғанда ғана тұрады, «Бәрін жою» секілді. Ол кезде қатарда жеті батырма: тарылып, бәрі экранға сыяды. */
+#tx-blks:has(#sb-clear[hidden]) #sb-sure { display: none; }
+#tx-blks:has(#sb-clear:not([hidden])) .blk { flex-basis: 46px; min-width: 46px; }
 #bg-note { margin: 8px 0 0; }
 
 /* Эффект парағында қойынды көп: экранға сыймағаны оңға жылжиды. */

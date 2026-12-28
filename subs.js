@@ -2,6 +2,16 @@
 // Модель тек мәтін береді, сондықтан уақытты өзіміз есептейміз: сөздер сөйлеу фразаларына
 // (паузамен бөлінген бөліктерге) әріп санына қарай таратылады.
 
+// Сөздің сенімділігі (жұмысшы береді, 0..1) осыдан төмен болса, сөз «күмәнді». Екі нағыз видеода өлшенген (2026-12-28):
+// 0,7 шегінде қате сөздің жартысына жуығы жасырылады, дұрыс сөздің 8–14%-ы бірге кетеді.
+export const SURE = 0.7;
+// strict қосулы болса, күмәнді сөздер алынады. Сенімділігі белгісіз сөз қалады; бәрі күмәнді болса, бәрі қалады.
+export function sureWords(words, strict) {
+  if (!strict) return words;
+  const kept = words.filter((w) => !(w.p < SURE));
+  return kept.length ? kept : words;
+}
+
 export const CHUNK_MAX = 12;   // бір тану бөлігінің ең көп ұзақтығы, сек
 const CHUNK_HARD = 25;         // модельдің шегі 30 сек
 const PAD = 0.15;
@@ -125,7 +135,7 @@ export function stampWords(list, chunk) {
     if (start >= phrase.start - 0.1) end = Math.min(end, phrase.end);
     end = Math.max(end, start + 0.08);
     if (prev && prev.end > start) prev.end = Math.max(prev.start + 0.05, start);
-    out.push({ text, start, end, phrase });
+    out.push(w.p === undefined ? { text, start, end, phrase } : { text, start, end, phrase, p: w.p });
   }
   return out;
 }

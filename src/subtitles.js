@@ -1,10 +1,10 @@
 // Авто субтитр: сөзді тану жұмысшысы, жолдарға бөлу, барысын көрсету.
 import { t } from '../i18n.js';
-import { alignWords, makeChunks, makeLines, stampWords } from '../subs.js';
+import { alignWords, makeChunks, makeLines, stampWords, SURE, sureWords } from '../subs.js';
 import { phrases, SR } from '../retake.js';
 import { HOP } from '../detect.js';
 import { loadFont, TEMPLATES } from '../text.js';
-import { $, fail, S, T } from './core.js';
+import { $, fail, S, T, toast } from './core.js';
 import { timelinePcm } from './clips.js';
 import { seek, v } from './play.js';
 import { placeSel, selItem } from './selbar.js';
@@ -149,13 +149,17 @@ export function runSubs(oneThread = false) {
       S.subs.edited = false;
       S.subs.timed = outs.some((o) => o && o.words && o.words.length);
       const tp = TEMPLATES.find((t) => t.key === S.subs.style.tpl);
-      const lines = makeLines(words, tp ? tp.lines : undefined).map((l) => ({ ...l, id: S.nextId++ }));
+      const shown = sureWords(words, S.sure);
+      const lines = makeLines(shown, tp ? tp.lines : undefined).map((l) => ({ ...l, id: S.nextId++ }));
       if (!lines.length) { subFail(t('sb.err.empty')); return; }
       S.subs.lines = lines;
       commitSoon(50)();
       S.subSel = null;
       loadFont(S.subs.style.font).catch(() => {});
       refreshUi();
+      // Күмәнді сөз жасырылса, не жасырылмай тұрса, соны айтамыз: қате сөз неге жоқ не неге бар екені түсінікті болсын.
+      const doubt = words.filter((w) => w.p < SURE).length;
+      if (doubt) toast(t(shown.length < words.length ? 'su.done' : 'su.kept', { n: doubt }));
     }
   };
   subWorker.onerror = (e) => {
