@@ -21,6 +21,30 @@ function setFont(it, key) {
   loadFont(key).catch(() => {});
 }
 
+// Тізімдегі бір қаріптің батырмасы. Қолданушы өз қарпін қосқанда да осы шақырылады (myfonts.js).
+export function addFontPill(f) {
+  byKey.set(f.key, f);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.key = f.key;
+  b.dataset.group = f.group;
+  b.textContent = f.name;
+  b.style.fontFamily = `"${family(f.key)}", var(--sans)`;
+  b.style.fontWeight = f.weight;
+  b.addEventListener('click', () => {
+    const it = styleTarget();
+    if (!it) return;
+    setFont(it, f.key);
+    fillStyle();
+  });
+  $('st-fonts').appendChild(b);
+  return b;
+}
+export function removeFontPill(key) {
+  byKey.delete(key);
+  for (const b of [...$('st-fonts').children]) if (b.dataset.key === key) b.remove();
+}
+
 export function buildFontUi() {
   for (const g of FONT_GROUPS) {
     const b = document.createElement('button');
@@ -30,22 +54,7 @@ export function buildFontUi() {
     b.addEventListener('click', () => { group = g; fillFonts(styleTarget()); });
     $('st-fgroups').appendChild(b);
   }
-  for (const f of FONTS) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.key = f.key;
-    b.dataset.group = f.group;
-    b.textContent = f.name;
-    b.style.fontFamily = `"${family(f.key)}", var(--sans)`;
-    b.style.fontWeight = f.weight;
-    b.addEventListener('click', () => {
-      const it = styleTarget();
-      if (!it) return;
-      setFont(it, f.key);
-      fillStyle();
-    });
-    $('st-fonts').appendChild(b);
-  }
+  for (const f of FONTS) addFontPill(f);
   $('st-all').addEventListener('change', (e) => {
     const it = styleTarget();
     if (!it || !isText(it)) return;
@@ -75,6 +84,10 @@ export function fillFonts(it) {
     delete note.dataset.i18n;
     note.textContent = t(`fg.${group}.note`) + (group === 'ru' ? ' ' + RU_ONLY + '.' : '');
   }
+  // «Жеке» блогы: өз қарпіңді қосатын батырма, таңдалғаны өзіңдікі болса өшіру батырмасы.
+  $('st-my').hidden = group !== 'my';
+  $('st-my-del').hidden = !String(it.font).startsWith('u-');
+  $('st-my-hint').hidden = group !== 'my';
   $('st-all-row').hidden = !isText(it) || S.texts.length < 2;
   $('st-all').checked = !it.solo;
 }

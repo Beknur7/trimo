@@ -28,6 +28,12 @@ export const LOOKS = [
   { key: 'sepia', tab: 'filter', p: { sat: -1, contrast: 0.06, fade: 0.2, lo: [0.07, 0.03, -0.03], hi: [0.1, 0.06, -0.06] } },
   { key: 'rose', tab: 'filter', p: { bright: 0.03, tint: -0.7, warm: 0.15, fade: 0.2, sat: 0.04 } },
 ];
+// Қолданушының өз пресеті (src/mylooks.js): tab 'mine', аты өзінде (name), p ішінде сырттан қосылған түс кестесі (lut, lutmix) болуы мүмкін.
+export function addUserLook(look) { if (!LOOKS.some((x) => x.key === look.key)) LOOKS.push({ ...look, tab: 'mine' }); }
+export function removeUserLook(key) {
+  const i = LOOKS.findIndex((x) => x.key === key && x.tab === 'mine');
+  if (i >= 0) LOOKS.splice(i, 1);
+}
 // Қолмен баптау: ползунок -100..100 (fade мен vig 0..100), шейдерге жеткенде k-ға көбейтіледі.
 export const ADJ = [
   { key: 'bright', k: 0.22, min: -100 }, { key: 'contrast', k: 0.45, min: -100 }, { key: 'sat', k: 0.8, min: -100 },
@@ -51,6 +57,7 @@ export function lookParams(look = S.look) {
   p.tint = ((base && base.p.tint) || 0) * a;
   if (base) {
     for (const n of ['lo', 'hi']) if (base.p[n]) p[n] = base.p[n].map((x) => x * a);
+    if (base.p.lut) { p.lut = base.p.lut; p.lutmix = (base.p.lutmix ?? 1) * a; }
     if (a > 0.001) any = true;
   }
   return any ? p : null;

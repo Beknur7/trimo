@@ -110,10 +110,12 @@ export function splitBand() {
   return true;
 }
 
-// Таймлайндағы жазуы.
+// Таймлайндағы жазуы. Қолданушының өз пресетінің аты аудармада жоқ: оны mylooks.js осы жерге тіркейді.
+const NAMES = new Map();
+export function nameLook(key, name) { if (name) NAMES.set(key, name); else NAMES.delete(key); }
 const ICON = { fx: '✦', look: '◐', shade: '▤', bg: '▧', mask: '◯' };
 export function bandLabel(b) {
-  const name = b.kind === 'fx' ? t('ef.' + b.key) : b.kind === 'look' ? (b.key ? t('look.' + b.key) : t('lk.adj'))
+  const name = b.kind === 'fx' ? t('ef.' + b.key) : b.kind === 'look' ? (b.key ? (b.key.startsWith('u-') ? NAMES.get(b.key) || t('look') : t('look.' + b.key)) : t('lk.adj'))
     : b.kind === 'shade' ? t('shade') : b.kind === 'bg' ? t('bg.' + b.key) : t('mk.' + b.key);
   return ICON[b.kind] + ' ' + name;
 }

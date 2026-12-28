@@ -12,7 +12,8 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 uv;
-uniform sampler2D tex, mask;
+uniform sampler2D tex, mask, lut;
+uniform float lutn, lutmix;
 uniform float bgmode, bgblur;
 uniform vec3 bgcol;
 uniform vec4 rect;
@@ -23,6 +24,13 @@ const vec3 L = vec3(0.2126, 0.7152, 0.0722);
 vec3 pick(vec2 p) {
   vec2 q = (p - rect.xy) / rect.zw;
   return (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0 || q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) ? vec3(0.0) : texture2D(tex, q).rgb;
+}
+// Түс кестесі (сырттан қосылған .cube пресеті): текстурада көк бойынша lutn тілім қатар тұр, екі көрші тілімнің арасы алынады.
+vec3 graded(vec3 c) {
+  float b = c.b * (lutn - 1.0);
+  float b0 = floor(b), b1 = min(b0 + 1.0, lutn - 1.0);
+  vec2 rg = vec2((c.r * (lutn - 1.0) + 0.5) / (lutn * lutn), (c.g * (lutn - 1.0) + 0.5) / lutn);
+  return mix(texture2D(lut, vec2(rg.x + b0 / lutn, rg.y)).rgb, texture2D(lut, vec2(rg.x + b1 / lutn, rg.y)).rgb, b - b0);
 }
 // Адам маскасы (cutout.js): 1 адам, 0 фон.
 float person(vec2 p) {
@@ -82,6 +90,7 @@ void main() {
     }
     c += glow * 0.1 * skin;
   }
+  if (lutmix > 0.0) c = mix(c, graded(clamp(c, 0.0, 1.0)), lutmix);
   c += bright;
   c = (c - 0.5) * (1.0 + contrast) + 0.5;
   c.r += warm * 0.09 - tint * 0.03;
@@ -116,6 +125,13 @@ void main() {
 const FLOATS = ['bright', 'contrast', 'sat', 'warm', 'tint', 'fade', 'vig', 'shx', 'shy', 'rot', 'rgb', 'blur', 'grain', 'seed', 'scan', 'flash', 'dim', 'bars', 'mshape', 'soft', 'glow', 'bgblur'];
 const ONES = ['zoom', 'msize', 'aspect']; // берілмесе 1 болатындар
 
+// Түс кестелері (cube.js parseCube берген { n, data }): кілтімен тіркеледі, параметрдегі p.lut сол кілтті атайды. data бос болса өшіріледі.
+const LUTS = new Map();
+export function setLut(id, n, data) {
+  if (data) LUTS.set(id, { n, data });
+  else LUTS.delete(id);
+}
+
 // Берілген canvas-қа сурет салатын бояғыш жасайды. WebGL жоқ болса null қайтарады.
 export function makeGrader(canvas) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false });
@@ -142,7 +158,7 @@ export function makeGrader(canvas) {
   for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   const U = {};
-  for (const n of [...FLOATS, ...ONES, 'lo', 'hi', 'rect', 'mask', 'bgmode', 'bgcol']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of [...FLOATS, ...ONES, 'lo', 'hi', 'rect', 'mask', 'bgmode', 'bgcol', 'lut', 'lutn', 'lutmix']) U[n] = gl.getUniformLocation(prog, n);
   // Маска екінші текстурада тұрады.
   const maskTex = gl.createTexture();
   gl.activeTexture(gl.TEXTURE1);
@@ -150,6 +166,14 @@ export function makeGrader(canvas) {
   for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(U.mask, 1);
+  // Түс кестесі үшінші текстурада; қайсысы жүктеліп тұрғаны есте сақталады.
+  const lutTex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, lutTex);
+  for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+  gl.uniform1i(U.lut, 2);
+  gl.activeTexture(gl.TEXTURE0); // кадрдың өзі әрқашан бірінші текстураға жүктеледі
+  let lutOn = null;
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   let scratch = null;
 
@@ -177,6 +201,17 @@ export function makeGrader(canvas) {
       gl.uniform4fv(U.rect, rect);
       gl.uniform1f(U.bgmode, mask ? p.bgmode || 0 : 0);
       gl.uniform3fv(U.bgcol, p.bgcol || [0, 0, 0]);
+      const table = p.lut && p.lutmix > 0 ? LUTS.get(p.lut) : null;
+      gl.uniform1f(U.lutmix, table ? p.lutmix : 0);
+      gl.uniform1f(U.lutn, table ? table.n : 2);
+      if (table && lutOn !== table) {
+        lutOn = table;
+        gl.activeTexture(gl.TEXTURE2);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); // кестенің жолдары өз ретімен жатады
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, table.n * table.n, table.n, 0, gl.RGB, gl.UNSIGNED_BYTE, table.data);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.activeTexture(gl.TEXTURE0);
+      }
       if (mask && p.bgmode) {
         gl.activeTexture(gl.TEXTURE1);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, mask.w, mask.h, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, mask.data);

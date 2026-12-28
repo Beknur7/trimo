@@ -4,7 +4,7 @@
 // ru: true — қаріп өз блогынан бөлек «Орысша» блогында да көрінеді. Блогы ru, белгісі жоқ қаріптер қазақша жазбайды.
 // file: басқа кілттің файлын қолданады (айнымалы қаріптің басқа салмағы). Файлдары fonts/t/<key>.woff2,
 // C:\\hf\\trimo-build ішіндегі fonts.py … fonts5.py жасайды; make_kz.py орысша қаріпке қазақ әріптерін құрастырып қосады.
-export const FONT_GROUPS = ['top', 'kz', 'bold', 'thin', 'it', 'ru', 'en'];
+export const FONT_GROUPS = ['top', 'kz', 'bold', 'thin', 'it', 'ru', 'en', 'my']; // 'my': қолданушы өзі қосқан қаріптер (src/myfonts.js)
 export const FONTS = [
   { key: 'montserrat', name: 'Montserrat', weight: 800, group: 'top' },
   { key: 'montblack', name: 'Montserrat Black', weight: 900, group: 'top' },
@@ -124,11 +124,30 @@ export function cssFont(key, px) {
 }
 
 const loading = new Map();
+// Қолданушының өз қарпі: файлының байттары жадта тұрады, кілті 'u-…', блогы 'my'. Тізімге қосу мен алуды src/myfonts.js сұрайды.
+const userData = new Map();
+export function addUserFont(f, data) {
+  if (byKey.has(f.key)) return byKey.get(f.key);
+  const font = { ...f, group: 'my' };
+  FONTS.push(font);
+  byKey.set(font.key, font);
+  userData.set(font.key, data);
+  return font;
+}
+export function removeUserFont(key) {
+  if (!userData.has(key)) return;
+  FONTS.splice(FONTS.indexOf(byKey.get(key)), 1);
+  byKey.delete(key);
+  userData.delete(key);
+  loading.delete(key);
+  for (const face of [...document.fonts]) if (face.family.replace(/"/g, '') === family(key)) document.fonts.delete(face);
+}
 export function loadFont(key) {
   const f = byKey.get(key);
   if (!f) return Promise.resolve();
   if (!loading.has(key)) {
-    const face = new FontFace(family(key), `url(fonts/t/${f.file || key}.woff2) format("woff2")`, { weight: f.range || String(f.weight), display: 'swap' });
+    const from = userData.has(key) ? userData.get(key) : `url(fonts/t/${f.file || key}.woff2) format("woff2")`;
+    const face = new FontFace(family(key), from, { weight: f.range || String(f.weight), display: 'swap' });
     const p = face.load().then((loaded) => { document.fonts.add(loaded); }).catch((e) => {
       loading.delete(key);
       throw e;

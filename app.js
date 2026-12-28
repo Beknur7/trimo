@@ -23,6 +23,8 @@ import { buildGapUi } from './src/gap.js';
 import { buildTransUi } from './src/transui.js';
 import { buildKeyUi } from './src/keyui.js';
 import { buildMarkUi } from './src/mark.js';
+import { buildMyFontsUi } from './src/myfonts.js';
+import { buildMyLooksUi } from './src/mylooks.js';
 import { buildLayerUi } from './src/layerui.js';
 import { buildOutUi, ensureFollow } from './src/outui.js';
 import { buildPackUi, packAfterOpen } from './src/packui.js';
@@ -159,6 +161,8 @@ buildGapUi();
 buildTransUi();
 buildMarkUi(drawOverlay);
 buildKeyUi();
+buildMyFontsUi();
+buildMyLooksUi();
 buildOutUi();
 buildCoverUi();
 // Дыбыс: музыка, эффект, өз файлың, дауыс өңдеу; таңдалған дыбыс жолының құралдары.

@@ -51,6 +51,9 @@ export function fillLook() {
     b.hidden = !!b.dataset.tab && b.dataset.tab !== tab;
     b.setAttribute('aria-pressed', String((b.dataset.key || null) === lk.key));
   }
+  // «Жеке» қойындысы: қазіргі түрді сақтау, сырттан .cube файлын қосу, таңдалған өз пресетіңді өшіру.
+  $('lk-my').hidden = tab !== 'mine';
+  $('lk-my-del').hidden = !String(lk.key).startsWith('u-');
   $('lk-amount').value = Math.round(lk.amount * 100);
   $('lk-amount').disabled = !lk.key;
   $('lk-amount-row').classList.toggle('is-off', !lk.key);
@@ -72,22 +75,30 @@ export function openLook() {
   paintThumbs();
 }
 
+// Бір түрдің үлгі суреті. look бос болса «Жоқ». Қолданушы өз пресетін қосқанда да осы шақырылады (mylooks.js).
+export function addLookThumb(look) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  if (look) { b.dataset.key = look.key; b.dataset.tab = look.tab; }
+  b.appendChild(Object.assign(document.createElement('canvas'), { width: TW, height: TH }));
+  const s = document.createElement('span');
+  if (look && look.name) s.textContent = look.name;
+  else s.dataset.i18n = look ? 'look.' + look.key : 'lk.none';
+  b.appendChild(s);
+  b.addEventListener('click', () => {
+    put('look', { key: look ? look.key : null });
+    refreshUi();
+  });
+  $('lk-list').appendChild(b);
+  if (look && look.name && !$('sh-look').hidden) paintThumbs(); // парақ ашық тұрса, жаңа үлгі бірден боялады
+}
+export function removeLookThumb(key) {
+  for (const b of [...$('lk-list').children]) if (b.dataset.key === key) b.remove();
+}
+
 export function buildLookUi() {
   for (const b of $('lk-tabs').children) b.addEventListener('click', () => { tab = b.dataset.tab; fillLook(); });
-  for (const look of [null, ...LOOKS]) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    if (look) { b.dataset.key = look.key; b.dataset.tab = look.tab; }
-    b.appendChild(Object.assign(document.createElement('canvas'), { width: TW, height: TH }));
-    const s = document.createElement('span');
-    s.dataset.i18n = look ? 'look.' + look.key : 'lk.none';
-    b.appendChild(s);
-    b.addEventListener('click', () => {
-      put('look', { key: look ? look.key : null });
-      refreshUi();
-    });
-    $('lk-list').appendChild(b);
-  }
+  for (const look of [null, ...LOOKS]) addLookThumb(look);
   for (const a of ADJ) {
     const b = document.createElement('button');
     b.type = 'button';

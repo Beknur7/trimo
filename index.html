@@ -332,6 +332,12 @@
         <div class="seg seg-s seg-f" id="st-fgroups" role="group" aria-label="Қаріп тобы" data-i18n-aria="fg.label"></div>
         <div class="chips" id="st-fonts" role="group" aria-label="Қаріп" data-i18n-aria="st.font"></div>
         <p class="hint" id="st-fnote" data-i18n="fg.ru.note" hidden>Бұл қаріптерде қазақ әріптері жоқ.</p>
+        <div class="my-row" id="st-my" hidden>
+          <button class="pill pill-add" id="st-my-add" type="button" data-i18n="my.addfont">＋ Қаріп қосу</button>
+          <button class="pill pill-del" id="st-my-del" type="button" data-i18n="my.del" hidden>Өшіру</button>
+          <input id="st-my-file" type="file" hidden>
+        </div>
+        <p class="hint my-hint" id="st-my-hint" data-i18n="my.fonthint" hidden>Телефондағы қаріп файлын қос (.ttf, .otf, .woff, .woff2). Ол осы құрылғыда ғана сақталады.</p>
         <label class="sw sw-all" id="st-all-row" for="st-all"><span data-i18n="st.all">Барлық мәтінге қою</span><input id="st-all" type="checkbox" checked></label>
       </div>
       <div class="sh-b" data-tab="color">
@@ -554,6 +560,7 @@
         <div class="sh-tabs" id="lk-tabs" role="tablist" aria-label="Фильтр" data-i18n-aria="look">
           <button type="button" role="tab" data-tab="preset" data-i18n="lk.preset">Пресет</button>
           <button type="button" role="tab" data-tab="filter" data-i18n="look">Фильтр</button>
+          <button type="button" role="tab" data-tab="mine" data-i18n="fg.my">Жеке</button>
           <button type="button" role="tab" data-tab="adj" data-i18n="lk.adj">Баптау</button>
           <button type="button" role="tab" data-tab="ret" data-i18n="lk.ret">Ретушь</button>
         </div>
@@ -561,6 +568,12 @@
       </div>
       <div id="lk-looks">
         <div class="looks" id="lk-list" role="group" aria-label="Фильтр" data-i18n-aria="look"></div>
+        <div class="my-row" id="lk-my" hidden>
+          <button class="pill pill-add" id="lk-my-save" type="button" data-i18n="my.savelook">＋ Қазіргіні сақтау</button>
+          <button class="pill" id="lk-my-add" type="button" data-i18n="my.addcube">＋ .cube файл</button>
+          <button class="pill pill-del" id="lk-my-del" type="button" data-i18n="my.del" hidden>Өшіру</button>
+          <input id="lk-my-file" type="file" hidden>
+        </div>
         <div class="range" id="lk-amount-row">
           <label for="lk-amount" data-i18n="sd.weak">Әлсіз</label>
           <input id="lk-amount" type="range" min="5" max="100" step="1" value="100">
